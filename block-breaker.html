@@ -106,4 +106,122 @@
   </main>
 
 </body>
+  <script>
+  // ゲーム画面
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const startButton = document.getElementById("startButton");
+
+  // ボールの設定
+  const ball = {
+    x: 200,
+    y: 400,
+    radius: 8,
+    vx: 160,
+    vy: -160
+  };
+
+  let running = false;
+  let animationId = null;
+  let lastTime = 0;
+
+  // ボールを描く
+  function drawBall() {
+    ctx.beginPath();
+
+    ctx.arc(
+      ball.x,
+      ball.y,
+      ball.radius,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fillStyle = "#facc15";
+    ctx.fill();
+
+    ctx.closePath();
+  }
+
+  // ゲーム画面を描く
+  function draw() {
+    ctx.clearRect(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    drawBall();
+  }
+
+  // ボールを動かす
+  function update(delta) {
+    ball.x += ball.vx * delta;
+    ball.y += ball.vy * delta;
+
+    // 左右の壁
+    if (ball.x - ball.radius <= 0) {
+      ball.x = ball.radius;
+      ball.vx *= -1;
+    }
+
+    if (ball.x + ball.radius >= canvas.width) {
+      ball.x = canvas.width - ball.radius;
+      ball.vx *= -1;
+    }
+
+    // 上の壁
+    if (ball.y - ball.radius <= 0) {
+      ball.y = ball.radius;
+      ball.vy *= -1;
+    }
+  }
+
+  // ゲームループ
+  function loop(timestamp) {
+    if (!running) return;
+
+    if (lastTime === 0) {
+      lastTime = timestamp;
+    }
+
+    const delta = Math.min(
+      (timestamp - lastTime) / 1000,
+      0.05
+    );
+
+    lastTime = timestamp;
+
+    update(delta);
+    draw();
+
+    animationId = requestAnimationFrame(loop);
+  }
+
+  // ゲーム開始
+  function startGame() {
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+    }
+
+    ball.x = 200;
+    ball.y = 400;
+    ball.vx = 160;
+    ball.vy = -160;
+
+    running = true;
+    lastTime = 0;
+
+    startButton.textContent = "リスタート";
+
+    animationId = requestAnimationFrame(loop);
+  }
+
+  startButton.addEventListener("click", startGame);
+
+  // 最初の画面
+  draw();
+</script>
 </html>
