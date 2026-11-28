@@ -241,7 +241,28 @@ paddle.x = Math.max(
 
     animationId = requestAnimationFrame(loop);
   }
+// パドルとの衝突判定
+if (
+  ball.vy > 0 &&
+  ball.y + ball.radius >= paddle.y &&
+  ball.y - ball.radius <= paddle.y + paddle.height &&
+  ball.x + ball.radius >= paddle.x &&
+  ball.x - ball.radius <= paddle.x + paddle.width
+) 
+{
+  // ボールをパドルの上に戻す
+  ball.y = paddle.y - ball.radius;
 
+  // 跳ね返す
+  ball.vy *= -1;
+
+  // 当たった位置によって横方向の角度を変える
+  const hitPosition =
+    (ball.x - (paddle.x + paddle.width / 2))
+    / (paddle.width / 2);
+
+  ball.vx = hitPosition * 220;
+}
   // ゲーム開始
   function startGame() {
     if (animationId !== null) {
@@ -260,7 +281,36 @@ paddle.x = Math.max(
 
     animationId = requestAnimationFrame(loop);
   }
+// キーボード入力
+document.addEventListener("keydown", event => {
+  keys[event.key] = true;
 
+  if (event.key === "ArrowLeft" ||
+      event.key === "ArrowRight") {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("keyup", event => {
+  keys[event.key] = false;
+});
+
+// マウス・スマホ操作
+canvas.addEventListener("pointermove", event => {
+  const rect = canvas.getBoundingClientRect();
+
+  pointerX =
+    (event.clientX - rect.left)
+    * canvas.width / rect.width;
+});
+
+canvas.addEventListener("pointerleave", () => {
+  pointerX = null;
+});
+
+canvas.addEventListener("pointercancel", () => {
+  pointerX = null;
+});
   startButton.addEventListener("click", startGame);
 
   // 最初の画面
