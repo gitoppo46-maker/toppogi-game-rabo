@@ -218,6 +218,25 @@ function drawPaddle() {
     lastTime = timestamp;
 
     update(delta);
+    // キーボード操作
+if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+  paddle.x -= paddle.speed * delta;
+}
+
+if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+  paddle.x += paddle.speed * delta;
+}
+
+// タッチ・マウス操作
+if (pointerX !== null) {
+  paddle.x = pointerX - paddle.width / 2;
+}
+
+// 画面外に出ないようにする
+paddle.x = Math.max(
+  0,
+  Math.min(canvas.width - paddle.width, paddle.x)
+);
     draw();
 
     animationId = requestAnimationFrame(loop);
