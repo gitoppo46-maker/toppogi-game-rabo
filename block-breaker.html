@@ -121,7 +121,20 @@
     vx: 160,
     vy: -160
   };
+// パドルの設定
+const paddle = {
+  x: 155,
+  y: 520,
+  width: 90,
+  height: 12,
+  speed: 400
+};
 
+// キー操作
+const keys = {};
+
+// タッチ・マウス操作
+let pointerX = null;
   let running = false;
   let animationId = null;
   let lastTime = 0;
