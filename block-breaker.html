@@ -156,7 +156,17 @@ let pointerX = null;
 
     ctx.closePath();
   }
+// パドルを描く
+function drawPaddle() {
+  ctx.fillStyle = "#38bdf8";
 
+  ctx.fillRect(
+    paddle.x,
+    paddle.y,
+    paddle.width,
+    paddle.height
+  );
+}
   // ゲーム画面を描く
   function draw() {
     ctx.clearRect(
