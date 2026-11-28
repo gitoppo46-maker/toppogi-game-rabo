@@ -113,6 +113,8 @@ const ctx = canvas.getContext("2d");
 const startButton = document.getElementById("startButton");
 const scoreText = document.getElementById("score");
 let score = 0;
+const lifeText = document.getElementById("life");
+let life = 3;
 // ボール
 const ball = {
   x: 200,
@@ -256,9 +258,28 @@ ball.y += ball.vy * delta;
     ball.y = ball.radius;
     ball.vy *= -1;
   }
+  // ボールが画面下に落ちたとき
+if (ball.y - ball.radius > canvas.height) {
+  life--;
+  lifeText.textContent = "LIFE: " + life;
 
-  // パドルとの衝突
-  
+  // 残機がなくなった場合
+  if (life <= 0) {
+    running = false;
+    alert("GAME OVER");
+    return;
+  }
+
+  // ボールを初期位置に戻す
+  ball.x = 200;
+  ball.y = 400;
+  ball.vx = 160;
+  ball.vy = -160;
+
+  // パドルを中央に戻す
+  paddle.x = 155;
+  pointerX = null;
+}
   // パドルとの衝突
   if (
     ball.vy > 0 &&
@@ -349,6 +370,8 @@ function startGame() {
 // スコアをリセット
 score = 0;
 scoreText.textContent = "SCORE: 0";
+  life = 3;
+lifeText.textContent = "LIFE: 3";
   paddle.x = 155;
   pointerX = null;
 
