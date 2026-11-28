@@ -44,13 +44,15 @@
       font-weight: bold;
     }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      background: #080c17;
-      border-radius: 8px;
-      .canvas-wrap {
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #080c17;
+  border-radius: 8px;
+}
+
+.canvas-wrap {
   position: relative;
 }
 
@@ -247,7 +249,12 @@ function draw() {
   drawBall();
   drawPaddle();
 }
-
+// ゲーム終了画面を表示
+function showOverlay(title, message) {
+  overlayTitle.textContent = title;
+  overlayMessage.textContent = message;
+  gameOverlay.style.display = "flex";
+}
 // ゲームの動きを更新
 function update(delta) {
   // キーボード操作
@@ -365,7 +372,12 @@ if (ball.y - ball.radius > canvas.height) {
       // 1回の衝突で1個だけ壊す
       break;
     }
-  }
+  // すべてのブロックが壊れたか確認
+if (bricks.every(brick => !brick.alive)) {
+  running = false;
+  showOverlay("GAME CLEAR!", "おめでとう！全ブロック破壊！");
+  return;
+}}
 
 
   
