@@ -1,126 +1,19 @@
 
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ブロック崩し | トッポギ定食ゲームラボ</title>
+// ゲーム画面
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
+const startButton = document.getElementById("startButton");
 
-    body {
-      margin: 0;
-      padding: 24px 16px;
-      background: #f4f6f8;
-      color: #1f2937;
-      font-family: Arial, "Noto Sans JP", sans-serif;
-      text-align: center;
-    }
+// ボールの設定
+const ball = {
+  x: 200,
+  y: 400,
+  radius: 8,
+  vx: 160,
+  vy: -160
+};
 
-    header {
-      margin-bottom: 24px;
-    }
-
-    a {
-      color: #2563eb;
-      text-decoration: none;
-    }
-
-    .game {
-      max-width: 480px;
-      margin: 20px auto;
-      padding: 16px;
-      background: white;
-      border: 1px solid #e5e7eb;
-      border-radius: 16px;
-    }
-
-    .status {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 12px;
-      font-weight: bold;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      background: #080c17;
-      border-radius: 8px;
-    }
-
-    button {
-      margin-top: 16px;
-      padding: 12px 24px;
-      border: none;
-      border-radius: 8px;
-      background: #2563eb;
-      color: white;
-      font-size: 16px;
-      cursor: pointer;
-    }
-  </style>
-</head>
-
-<body>
-
-  <header>
-    <a href="index.html">
-      <strong>トッポギ定食ゲームラボ</strong>
-    </a>
-  </header>
-
-  <main>
-    <h1>ブロック崩し</h1>
-    <p>ボールを跳ね返してブロックを壊そう！</p>
-
-    <section class="game">
-
-      <div class="status">
-        <span id="score">SCORE: 0</span>
-        <span id="life">LIFE: 3</span>
-      </div>
-
-      <canvas
-        id="gameCanvas"
-        width="400"
-        height="560">
-      </canvas>
-
-      <button id="startButton">
-        ゲームスタート
-      </button>
-
-      <p>
-        PC：左右キーで操作<br>
-        スマホ：画面を左右にスライド
-      </p>
-
-    </section>
-
-    <a href="index.html">← トップページへ戻る</a>
-  </main>
-
-</body>
-  <script>
-  // ゲーム画面
-  const canvas = document.getElementById("gameCanvas");
-  const ctx = canvas.getContext("2d");
-
-  const startButton = document.getElementById("startButton");
-
-  // ボールの設定
-  const ball = {
-    x: 200,
-    y: 400,
-    radius: 8,
-    vx: 160,
-    vy: -160
-  };
 // パドルの設定
 const paddle = {
   x: 155,
@@ -135,31 +28,23 @@ const keys = {};
 
 // タッチ・マウス操作
 let pointerX = null;
-  let running = false;
-  let animationId = null;
-  let lastTime = 0;
 
-  // ボールを描く
-  function drawBall() {
-    ctx.beginPath();
+let running = false;
+let animationId = null;
+let lastTime = 0;
 
-    ctx.arc(
-      ball.x,
-      ball.y,
-      ball.radius,
-      0,
-      Math.PI * 2
-    );
+// ボールを描く
+function drawBall() {
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#facc15";
+  ctx.fill();
+  ctx.closePath();
+}
 
-    ctx.fillStyle = "#facc15";
-    ctx.fill();
-
-    ctx.closePath();
-  }
 // パドルを描く
 function drawPaddle() {
   ctx.fillStyle = "#38bdf8";
-
   ctx.fillRect(
     paddle.x,
     paddle.y,
@@ -167,124 +52,135 @@ function drawPaddle() {
     paddle.height
   );
 }
-  // ゲーム画面を描く
-  function draw() {
-    ctx.clearRect(
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
 
-    drawBall();drawPaddle();
+// ゲーム画面を描く
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBall();
+  drawPaddle();
+}
+
+// ゲームの動きを更新
+function update(delta) {
+
+  // キーボード操作
+  if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+    paddle.x -= paddle.speed * delta;
   }
+
+  if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+    paddle.x += paddle.speed * delta;
+  }
+
+  // タッチ・マウス操作
+  if (pointerX !== null) {
+    paddle.x = pointerX - paddle.width / 2;
+  }
+
+  // パドルが画面外に出ないようにする
+  paddle.x = Math.max(
+    0,
+    Math.min(canvas.width - paddle.width, paddle.x)
+  );
 
   // ボールを動かす
-  function update(delta)
-  // キーボード操作
-if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
-  paddle.x -= paddle.speed * delta;
-}
+  ball.x += ball.vx * delta;
+  ball.y += ball.vy * delta;
 
-if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
-  paddle.x += paddle.speed * delta;
-}
-
-// タッチ・マウス操作
-if (pointerX !== null) {
-  paddle.x = pointerX - paddle.width / 2;
-}
-
-// 画面外に出ないようにする
-paddle.x = Math.max(
-  0,
-  Math.min(canvas.width - paddle.width, paddle.x)
-);
-  {
-    ball.x += ball.vx * delta;
-    ball.y += ball.vy * delta;
-
-    // 左右の壁
-    if (ball.x - ball.radius <= 0) {
-      ball.x = ball.radius;
-      ball.vx *= -1;
-    }
-
-    if (ball.x + ball.radius >= canvas.width) {
-      ball.x = canvas.width - ball.radius;
-      ball.vx *= -1;
-    }
-
-    // 上の壁
-    if (ball.y - ball.radius <= 0) {
-      ball.y = ball.radius;
-      ball.vy *= -1;
-    }
+  // 左の壁
+  if (ball.x - ball.radius <= 0) {
+    ball.x = ball.radius;
+    ball.vx *= -1;
   }
-// パドルとの衝突判定
-if (
-  ball.vy > 0 &&
-  ball.y + ball.radius >= paddle.y &&
-  ball.y - ball.radius <= paddle.y + paddle.height &&
-  ball.x + ball.radius >= paddle.x &&
-  ball.x - ball.radius <= paddle.x + paddle.width
-) {
-  // ボールをパドルの上に戻す
-  ball.y = paddle.y - ball.radius;
 
-  // 跳ね返す
-  ball.vy *= -1;
+  // 右の壁
+  if (ball.x + ball.radius >= canvas.width) {
+    ball.x = canvas.width - ball.radius;
+    ball.vx *= -1;
+  }
 
-  // 当たった位置によって横方向の角度を変える
-  const hitPosition =
-    (ball.x - (paddle.x + paddle.width / 2))
-    / (paddle.width / 2);
+  // 上の壁
+  if (ball.y - ball.radius <= 0) {
+    ball.y = ball.radius;
+    ball.vy *= -1;
+  }
 
-  ball.vx = hitPosition * 220;
+  // パドルとの衝突判定
+  if (
+    ball.vy > 0 &&
+    ball.y + ball.radius >= paddle.y &&
+    ball.y - ball.radius <= paddle.y + paddle.height &&
+    ball.x + ball.radius >= paddle.x &&
+    ball.x - ball.radius <= paddle.x + paddle.width
+  ) {
+    ball.y = paddle.y - ball.radius;
+
+    // 上方向に跳ね返す
+    ball.vy = -Math.abs(ball.vy);
+
+    // 当たった位置で横方向の角度を変える
+    const hitPosition =
+      (ball.x - (paddle.x + paddle.width / 2))
+      / (paddle.width / 2);
+
+    ball.vx = hitPosition * 220;
+  }
 }
-  // ゲームループ
-  function loop(timestamp) {
-    if (!running) return;
 
-    if (lastTime === 0) {
-      lastTime = timestamp;
-    }
+// ゲームループ
+function loop(timestamp) {
+  if (!running) return;
 
-    const delta = Math.min(
-      (timestamp - lastTime) / 1000,
-      0.05
-    );
-
+  if (lastTime === 0) {
     lastTime = timestamp;
+  }
 
-    update(delta);
+  const delta = Math.min(
+    (timestamp - lastTime) / 1000,
+    0.05
+  );
 
-  // ゲーム開始
-  function startGame() {
-    if (animationId !== null) {
-      cancelAnimationFrame(animationId);
-    }
+  lastTime = timestamp;
 
-    ball.x = 200;
-    ball.y = 400;
-    ball.vx = 160;
-    ball.vy = -160;
+  update(delta);
+  draw();
 
-    running = true;
-    lastTime = 0;
-
-    paddle.x = 155;
-pointerX = null;
-    startButton.textContent = "リスタート";
-
+  if (running) {
     animationId = requestAnimationFrame(loop);
   }
+}
+
+// ゲーム開始
+function startGame() {
+  if (animationId !== null) {
+    cancelAnimationFrame(animationId);
+  }
+
+  ball.x = 200;
+  ball.y = 400;
+  ball.vx = 160;
+  ball.vy = -160;
+
+  paddle.x = 155;
+  pointerX = null;
+
+  running = true;
+  lastTime = 0;
+
+  startButton.textContent = "リスタート";
+
+  animationId = requestAnimationFrame(loop);
+}
+
 // キーボード入力
 document.addEventListener("keydown", event => {
   keys[event.key] = true;
 
-  if (event.key === "ArrowLeft" ||
-      event.key === "ArrowRight") {
+  if (
+    event.key === "ArrowLeft" ||
+    event.key === "ArrowRight"
+  ) {
     event.preventDefault();
   }
 });
@@ -309,9 +205,9 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("pointercancel", () => {
   pointerX = null;
 });
-  startButton.addEventListener("click", startGame);
 
-  // 最初の画面
-  draw();
-</script>
-</html>
+// スタートボタン
+startButton.addEventListener("click", startGame);
+
+// 初期画面
+draw();
