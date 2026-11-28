@@ -104,15 +104,15 @@
     <a href="index.html">← トップページへ戻る</a>
   </main>
 
-</body>
+
   <script>
-  // ゲーム画面
+
+// ゲーム画面
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
-
 const startButton = document.getElementById("startButton");
 
-// ボールの設定
+// ボール
 const ball = {
   x: 200,
   y: 400,
@@ -121,7 +121,7 @@ const ball = {
   vy: -160
 };
 
-// パドルの設定
+// パドル
 const paddle = {
   x: 155,
   y: 520,
@@ -130,12 +130,36 @@ const paddle = {
   speed: 400
 };
 
-// キー操作
+// ブロック
+const bricks = [];
+const brickRows = 5;
+const brickColumns = 8;
+const brickWidth = 42;
+const brickHeight = 18;
+const brickGap = 6;
+const brickOffsetX = 10;
+const brickOffsetY = 50;
+
+// ブロックを作る
+function createBricks() {
+  bricks.length = 0;
+
+  for (let row = 0; row < brickRows; row++) {
+    for (let col = 0; col < brickColumns; col++) {
+      bricks.push({
+        x: brickOffsetX + col * (brickWidth + brickGap),
+        y: brickOffsetY + row * (brickHeight + brickGap),
+        width: brickWidth,
+        height: brickHeight,
+        alive: true
+      });
+    }
+  }
+}
+
+// 操作設定
 const keys = {};
-
-// タッチ・マウス操作
 let pointerX = null;
-
 let running = false;
 let animationId = null;
 let lastTime = 0;
@@ -160,17 +184,32 @@ function drawPaddle() {
   );
 }
 
-// ゲーム画面を描く
+// ブロックを描く
+function drawBricks() {
+  for (const brick of bricks) {
+    if (!brick.alive) continue;
+
+    ctx.fillStyle = "#f87171";
+    ctx.fillRect(
+      brick.x,
+      brick.y,
+      brick.width,
+      brick.height
+    );
+  }
+}
+
+// 画面を描く
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  drawBricks();
   drawBall();
   drawPaddle();
 }
 
 // ゲームの動きを更新
 function update(delta) {
-
   // キーボード操作
   if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
     paddle.x -= paddle.speed * delta;
@@ -180,12 +219,12 @@ function update(delta) {
     paddle.x += paddle.speed * delta;
   }
 
-  // タッチ・マウス操作
+  // マウス・スマホ操作
   if (pointerX !== null) {
     paddle.x = pointerX - paddle.width / 2;
   }
 
-  // パドルが画面外に出ないようにする
+  // パドルの画面外への移動を防ぐ
   paddle.x = Math.max(
     0,
     Math.min(canvas.width - paddle.width, paddle.x)
@@ -213,7 +252,7 @@ function update(delta) {
     ball.vy *= -1;
   }
 
-  // パドルとの衝突判定
+  // パドルとの衝突
   if (
     ball.vy > 0 &&
     ball.y + ball.radius >= paddle.y &&
@@ -222,14 +261,11 @@ function update(delta) {
     ball.x - ball.radius <= paddle.x + paddle.width
   ) {
     ball.y = paddle.y - ball.radius;
-
-    // 上方向に跳ね返す
     ball.vy = -Math.abs(ball.vy);
 
-    // 当たった位置で横方向の角度を変える
     const hitPosition =
-      (ball.x - (paddle.x + paddle.width / 2))
-      / (paddle.width / 2);
+      (ball.x - (paddle.x + paddle.width / 2)) /
+      (paddle.width / 2);
 
     ball.vx = hitPosition * 220;
   }
@@ -272,6 +308,8 @@ function startGame() {
   paddle.x = 155;
   pointerX = null;
 
+  createBricks();
+
   running = true;
   lastTime = 0;
 
@@ -301,8 +339,8 @@ canvas.addEventListener("pointermove", event => {
   const rect = canvas.getBoundingClientRect();
 
   pointerX =
-    (event.clientX - rect.left)
-    * canvas.width / rect.width;
+    (event.clientX - rect.left) *
+    canvas.width / rect.width;
 });
 
 canvas.addEventListener("pointerleave", () => {
@@ -318,5 +356,9 @@ startButton.addEventListener("click", startGame);
 
 // 初期画面
 draw();
+
+// 初期画面
+draw();
+    </body>
 </script>
 </html>
