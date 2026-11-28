@@ -50,6 +50,33 @@
       height: auto;
       background: #080c17;
       border-radius: 8px;
+      .canvas-wrap {
+  position: relative;
+}
+
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.75);
+  color: white;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.game-overlay h2 {
+  font-size: 36px;
+  margin: 0 0 12px;
+  color: #facc15;
+}
+
+.game-overlay p {
+  font-size: 16px;
+  margin: 0;
+}
     }
 
     button {
@@ -84,11 +111,18 @@
         <span id="life">LIFE: 3</span>
       </div>
 
-      <canvas
-        id="gameCanvas"
-        width="400"
-        height="560">
-      </canvas>
+    <div class="canvas-wrap">
+  <canvas
+    id="gameCanvas"
+    width="400"
+    height="560">
+  </canvas>
+
+  <div id="gameOverlay" class="game-overlay">
+    <h2 id="overlayTitle">GAME OVER</h2>
+    <p id="overlayMessage">もう一度挑戦しよう！</p>
+  </div>
+</div>
 
       <button id="startButton">
         ゲームスタート
@@ -113,6 +147,9 @@ const ctx = canvas.getContext("2d");
 const startButton = document.getElementById("startButton");
 const scoreText = document.getElementById("score");
 let score = 0;
+    const gameOverlay = document.getElementById("gameOverlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayMessage = document.getElementById("overlayMessage");
 const lifeText = document.getElementById("life");
 let life = 3;
 // ボール
@@ -265,10 +302,10 @@ if (ball.y - ball.radius > canvas.height) {
 
   // 残機がなくなった場合
   if (life <= 0) {
-    running = false;
-    alert("GAME OVER");
-    return;
-  }
+  running = false;
+  showOverlay("GAME OVER", "もう一度挑戦しよう！");
+  return;
+}
 
   // ボールを初期位置に戻す
   ball.x = 200;
@@ -376,7 +413,7 @@ lifeText.textContent = "LIFE: 3";
   pointerX = null;
 
   createBricks();
-
+gameOverlay.style.display = "none";
   running = true;
   lastTime = 0;
 
