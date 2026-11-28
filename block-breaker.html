@@ -111,7 +111,8 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startButton = document.getElementById("startButton");
-
+const scoreText = document.getElementById("score");
+let score = 0;
 // ボール
 const ball = {
   x: 200,
@@ -230,9 +231,13 @@ function update(delta) {
     Math.min(canvas.width - paddle.width, paddle.x)
   );
 
-  // ボールを動かす
-  ball.x += ball.vx * delta;
-  ball.y += ball.vy * delta;
+// ボールの移動前の位置を記録
+const previousX = ball.x;
+const previousY = ball.y;
+
+// ボールを動かす
+ball.x += ball.vx * delta;
+ball.y += ball.vy * delta;
 
   // 左の壁
   if (ball.x - ball.radius <= 0) {
@@ -268,6 +273,38 @@ function update(delta) {
       (paddle.width / 2);
 
     ball.vx = hitPosition * 220;
+    // ブロックとの衝突判定
+for (const brick of bricks) {
+  if (!brick.alive) continue;
+
+  // ボールとブロックが重なっているか確認
+  if (
+    ball.x + ball.radius > brick.x &&
+    ball.x - ball.radius < brick.x + brick.width &&
+    ball.y + ball.radius > brick.y &&
+    ball.y - ball.radius < brick.y + brick.height
+  ) {
+    // ブロックを消す
+    brick.alive = false;
+
+    // スコアを加算
+    score += 10;
+    scoreText.textContent = "SCORE: " + score;
+
+    // 当たった方向に応じて跳ね返す
+    if (
+      previousY + ball.radius <= brick.y ||
+      previousY - ball.radius >= brick.y + brick.height
+    ) {
+      ball.vy *= -1;
+    } else {
+      ball.vx *= -1;
+    }
+
+    // 1回の衝突で壊すブロックは1個
+    break;
+  }
+}
   }
 }
 
@@ -304,7 +341,9 @@ function startGame() {
   ball.y = 400;
   ball.vx = 160;
   ball.vy = -160;
-
+// スコアをリセット
+score = 0;
+scoreText.textContent = "SCORE: 0";
   paddle.x = 155;
   pointerX = null;
 
