@@ -180,7 +180,27 @@ function drawPaddle() {
   }
 
   // ボールを動かす
-  function update(delta) {
+  function update(delta)
+  // キーボード操作
+if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+  paddle.x -= paddle.speed * delta;
+}
+
+if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+  paddle.x += paddle.speed * delta;
+}
+
+// タッチ・マウス操作
+if (pointerX !== null) {
+  paddle.x = pointerX - paddle.width / 2;
+}
+
+// 画面外に出ないようにする
+paddle.x = Math.max(
+  0,
+  Math.min(canvas.width - paddle.width, paddle.x)
+);
+  {
     ball.x += ball.vx * delta;
     ball.y += ball.vy * delta;
 
@@ -201,7 +221,27 @@ function drawPaddle() {
       ball.vy *= -1;
     }
   }
+// パドルとの衝突判定
+if (
+  ball.vy > 0 &&
+  ball.y + ball.radius >= paddle.y &&
+  ball.y - ball.radius <= paddle.y + paddle.height &&
+  ball.x + ball.radius >= paddle.x &&
+  ball.x - ball.radius <= paddle.x + paddle.width
+) {
+  // ボールをパドルの上に戻す
+  ball.y = paddle.y - ball.radius;
 
+  // 跳ね返す
+  ball.vy *= -1;
+
+  // 当たった位置によって横方向の角度を変える
+  const hitPosition =
+    (ball.x - (paddle.x + paddle.width / 2))
+    / (paddle.width / 2);
+
+  ball.vx = hitPosition * 220;
+}
   // ゲームループ
   function loop(timestamp) {
     if (!running) return;
@@ -218,51 +258,7 @@ function drawPaddle() {
     lastTime = timestamp;
 
     update(delta);
-    // キーボード操作
-if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
-  paddle.x -= paddle.speed * delta;
-}
 
-if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
-  paddle.x += paddle.speed * delta;
-}
-
-// タッチ・マウス操作
-if (pointerX !== null) {
-  paddle.x = pointerX - paddle.width / 2;
-}
-
-// 画面外に出ないようにする
-paddle.x = Math.max(
-  0,
-  Math.min(canvas.width - paddle.width, paddle.x)
-);
-    draw();
-
-    animationId = requestAnimationFrame(loop);
-  }
-// パドルとの衝突判定
-if (
-  ball.vy > 0 &&
-  ball.y + ball.radius >= paddle.y &&
-  ball.y - ball.radius <= paddle.y + paddle.height &&
-  ball.x + ball.radius >= paddle.x &&
-  ball.x - ball.radius <= paddle.x + paddle.width
-) 
-{
-  // ボールをパドルの上に戻す
-  ball.y = paddle.y - ball.radius;
-
-  // 跳ね返す
-  ball.vy *= -1;
-
-  // 当たった位置によって横方向の角度を変える
-  const hitPosition =
-    (ball.x - (paddle.x + paddle.width / 2))
-    / (paddle.width / 2);
-
-  ball.vx = hitPosition * 220;
-}
   // ゲーム開始
   function startGame() {
     if (animationId !== null) {
