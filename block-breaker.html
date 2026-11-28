@@ -1,4 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ブロック崩し | トッポギ定食ゲームラボ</title>
 
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #f4f6f8;
+      color: #1f2937;
+      font-family: Arial, "Noto Sans JP", sans-serif;
+      text-align: center;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+
+    .game {
+      max-width: 480px;
+      margin: 20px auto;
+      padding: 16px;
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 16px;
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-weight: bold;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #080c17;
+      border-radius: 8px;
+    }
+
+    button {
+      margin-top: 16px;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <a href="index.html">
+      <strong>トッポギ定食ゲームラボ</strong>
+    </a>
+  </header>
+
+  <main>
+    <h1>ブロック崩し</h1>
+    <p>ボールを跳ね返してブロックを壊そう！</p>
+
+    <section class="game">
+
+      <div class="status">
+        <span id="score">SCORE: 0</span>
+        <span id="life">LIFE: 3</span>
+      </div>
+
+      <canvas
+        id="gameCanvas"
+        width="400"
+        height="560">
+      </canvas>
+
+      <button id="startButton">
+        ゲームスタート
+      </button>
+
+      <p>
+        PC：左右キーで操作<br>
+        スマホ：画面を左右にスライド
+      </p>
+
+    </section>
+
+    <a href="index.html">← トップページへ戻る</a>
+  </main>
+
+</body>
+</html>
 // ゲーム画面
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
