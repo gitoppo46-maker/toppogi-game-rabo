@@ -258,6 +258,8 @@ ball.y += ball.vy * delta;
   }
 
   // パドルとの衝突
+  
+  // パドルとの衝突
   if (
     ball.vy > 0 &&
     ball.y + ball.radius >= paddle.y &&
@@ -273,38 +275,41 @@ ball.y += ball.vy * delta;
       (paddle.width / 2);
 
     ball.vx = hitPosition * 220;
-    // ブロックとの衝突判定
-for (const brick of bricks) {
-  if (!brick.alive) continue;
-
-  // ボールとブロックが重なっているか確認
-  if (
-    ball.x + ball.radius > brick.x &&
-    ball.x - ball.radius < brick.x + brick.width &&
-    ball.y + ball.radius > brick.y &&
-    ball.y - ball.radius < brick.y + brick.height
-  ) {
-    // ブロックを消す
-    brick.alive = false;
-
-    // スコアを加算
-    score += 10;
-    scoreText.textContent = "SCORE: " + score;
-
-    // 当たった方向に応じて跳ね返す
-    if (
-      previousY + ball.radius <= brick.y ||
-      previousY - ball.radius >= brick.y + brick.height
-    ) {
-      ball.vy *= -1;
-    } else {
-      ball.vx *= -1;
-    }
-
-    // 1回の衝突で壊すブロックは1個
-    break;
   }
-}
+
+  // ブロックとの衝突判定
+  for (const brick of bricks) {
+    if (!brick.alive) continue;
+
+    if (
+      ball.x + ball.radius > brick.x &&
+      ball.x - ball.radius < brick.x + brick.width &&
+      ball.y + ball.radius > brick.y &&
+      ball.y - ball.radius < brick.y + brick.height
+    ) {
+      // ブロックを消す
+      brick.alive = false;
+
+      // スコアを加算
+      score += 10;
+      scoreText.textContent = "SCORE: " + score;
+
+      // 衝突方向を判定
+      if (
+        previousY + ball.radius <= brick.y ||
+        previousY - ball.radius >= brick.y + brick.height
+      ) {
+        ball.vy *= -1;
+      } else {
+        ball.vx *= -1;
+      }
+
+      // 1回の衝突で1個だけ壊す
+      break;
+    }
+  }
+
+
   }
 }
 
