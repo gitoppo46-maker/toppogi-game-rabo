@@ -7,18 +7,29 @@ const TILE = 40;
 const COLS = 29;
 const ROWS = 23;
 
-// 3×3の固定施設マップ
-// # = 壁、. = 床
-function createFacilityMap() {
-  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill("#"));
+canvas.width = COLS * TILE;
+canvas.height = ROWS * TILE;
 
+// =====================================
+// マップ作成
+// =====================================
+
+function createFacilityMap() {
+  const grid = Array.from(
+    { length: ROWS },
+    () => Array(COLS).fill("#")
+  );
+
+  // 3×3の固定部屋
   const rooms = [
     { x1: 1, x2: 8, y1: 1, y2: 6 },
     { x1: 10, x2: 18, y1: 1, y2: 6 },
     { x1: 20, x2: 27, y1: 1, y2: 6 },
+
     { x1: 1, x2: 8, y1: 8, y2: 14 },
     { x1: 10, x2: 18, y1: 8, y2: 14 },
     { x1: 20, x2: 27, y1: 8, y2: 14 },
+
     { x1: 1, x2: 8, y1: 16, y2: 21 },
     { x1: 10, x2: 18, y1: 16, y2: 21 },
     { x1: 20, x2: 27, y1: 16, y2: 21 }
@@ -32,46 +43,169 @@ function createFacilityMap() {
     }
   }
 
-  // 隣接する部屋をつなぐ扉
-  for (const y of [4, 11, 18]) {
-    grid[y][9] = ".";
-    grid[y][19] = ".";
-  }
-  for (const x of [4, 14, 24]) {
-    grid[7][x] = ".";
-    grid[15][x] = ".";
-  }
-
   return grid.map(row => row.join(""));
 }
 
 function createSecondFloorMap() {
-  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill("#"));
+  const grid = Array.from(
+    { length: ROWS },
+    () => Array(COLS).fill("#")
+  );
 
-  // 階段から出口までの通路
   for (let y = 6; y <= 16; y++) {
     for (let x = 9; x <= 19; x++) {
       grid[y][x] = ".";
     }
   }
+
   return grid.map(row => row.join(""));
 }
 
 const map = createFacilityMap();
 const secondFloorMap = createSecondFloorMap();
 
-// キャンバスの内部サイズをマップに合わせる
-canvas.width = COLS * TILE;
-canvas.height = ROWS * TILE;
+// =====================================
+// 自動ドア
+// =====================================
 
-const player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 11, speed: 155 };
+// x,yはドアが設置されているマス
+// directionは見た目の向き
+const doors = [];
+
+// 横方向の部屋をつなぐドア
+for (const y of [4, 11, 18]) {
+  doors.push(
+    { x: 9, y, direction: "vertical", open: false },
+    { x: 19, y, direction: "vertical", open: false }
+  );
+}
+
+// 縦方向の部屋をつなぐドア
+for (const x of [4, 14, 24]) {
+  doors.push(
+    { x, y: 7, direction: "horizontal", open: false },
+    { x, y: 15, direction: "horizontal", open: false }
+  );
+}
+
+const DOOR_SENSOR_RANGE = 72;
+
+function getDoorAt(col, row) {
+  return doors.find(door => door.x === col && door.y === row);
+}
+
+function updateDoors() {
+  if (onSecondFloor) return;
+
+  for (const door of doors) {
+    const doorX = (door.x + 0.5) * TILE;
+    const doorY = (door.y + 0.5) * TILE;
+
+    let someoneNearby =
+      Math.hypot(player.x - doorX, player.y - doorY) <
+      DOOR_SENSOR_RANGE;
+
+    if (!someoneNearby) {
+      someoneNearby = enemies.some(enemy =>
+        Math.hypot(enemy.x - doorX, enemy.y - doorY) <
+        DOOR_SENSOR_RANGE
+      );
+    }
+
+    door.open = someoneNearby;
+  }
+}
+
+function drawDoors() {
+  for (const door of doors) {
+    const x = door.x * TILE;
+    const y = door.y * TILE;
+
+    ctx.save();
+
+    if (door.open) {
+      // 開いたドア：床が見える
+      ctx.fillStyle = "#0e1811";
+      ctx.fillRect(x, y, TILE, TILE);
+
+      ctx.strokeStyle = "#a7f58b";
+      ctx.lineWidth = 2;
+
+      if (door.direction === "vertical") {
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + 3);
+        ctx.lineTo(x + 5, y + TILE - 3);
+        ctx.moveTo(x + TILE - 5, y + 3);
+        ctx.lineTo(x + TILE - 5, y + TILE - 3);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + 5);
+        ctx.lineTo(x + TILE - 3, y + 5);
+        ctx.moveTo(x + 3, y + TILE - 5);
+        ctx.lineTo(x + TILE - 3, y + TILE - 5);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#a7f58b";
+      ctx.font = "8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("OPEN", x + TILE / 2, y + TILE / 2 + 3);
+    } else {
+      // 閉じたドア：金属製の扉
+      ctx.fillStyle = "#526653";
+      ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+
+      ctx.fillStyle = "#263b2b";
+      ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+
+      ctx.strokeStyle = "#a7f58b";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 5, y + 5, TILE - 10, TILE - 10);
+
+      ctx.fillStyle = "#a7f58b";
+
+      if (door.direction === "vertical") {
+        ctx.fillRect(x + 18, y + 13, 4, 14);
+      } else {
+        ctx.fillRect(x + 13, y + 18, 14, 4);
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+// =====================================
+// プレイヤー・敵
+// =====================================
+
+const player = {
+  x: 2.5 * TILE,
+  y: 2.5 * TILE,
+  radius: 11,
+  speed: 155
+};
 
 const enemies = [
-  { x: 24.5 * TILE, y: 3.5 * TILE, speed: 47, phase: 0, radius: 10 },
-  { x: 24.5 * TILE, y: 18.5 * TILE, speed: 39, phase: 2.2, radius: 10 }
+  {
+    x: 22.5 * TILE,
+    y: 4.5 * TILE,
+    speed: 47,
+    phase: 0,
+    radius: 10
+  },
+  {
+    x: 22.5 * TILE,
+    y: 19.5 * TILE,
+    speed: 39,
+    phase: 2.2,
+    radius: 10
+  }
 ];
 
 const keys = {};
+
 let battery = 100;
 let health = 100;
 let scanUntil = 0;
@@ -80,7 +214,10 @@ let gameOver = false;
 let gameClear = false;
 let onSecondFloor = false;
 
-// 部屋1～4、6～9のスイッチ。一度点灯すると消えない。
+// =====================================
+// スイッチ
+// =====================================
+
 const switches = [
   { room: 1, x: 6.5 * TILE, y: 4.5 * TILE, lit: false },
   { room: 2, x: 14.5 * TILE, y: 3.5 * TILE, lit: false },
@@ -92,10 +229,20 @@ const switches = [
   { room: 9, x: 24.5 * TILE, y: 18.5 * TILE, lit: false }
 ];
 
-const stairs = { x: 14.5 * TILE, y: 11.5 * TILE };
-const upstairsExit = { x: 14.5 * TILE, y: 7.5 * TILE };
+const stairs = {
+  x: 14.5 * TILE,
+  y: 11.5 * TILE
+};
 
+const upstairsExit = {
+  x: 14.5 * TILE,
+  y: 7.5 * TILE
+};
+
+// =====================================
 // 音の発生状態
+// =====================================
+
 let noiseLevel = 0;
 let noiseUntil = 0;
 let noiseX = 0;
@@ -111,18 +258,79 @@ const noisePriority = {
   radar: 3
 };
 
+// =====================================
+// HTML要素
+// =====================================
+
 const healthEl = document.getElementById("health");
 const batteryEl = document.getElementById("battery");
 const messageEl = document.getElementById("message");
 const radarStatus = document.getElementById("radarStatus");
 const switchStatusEl = document.getElementById("switchStatus");
 
+// =====================================
+// 共通処理
+// =====================================
+
+function currentMap() {
+  return onSecondFloor ? secondFloorMap : map;
+}
+
+function isWallAt(x, y) {
+function isWallAt(x, y) {
+  const col = Math.floor(x / TILE);
+  const row = Math.floor(y / TILE);
+  const activeMap = currentMap();
+
+  if (
+    row < 0 || row >= ROWS ||
+    col < 0 || col >= COLS
+  ) {
+    return true;
+  }
+
+  // ドアがあるマスなら開閉状態を優先する
+  if (!onSecondFloor) {
+    const door = getDoorAt(col, row);
+
+    if (door) {
+      return !door.open;
+    }
+  }
+
+  return activeMap[row][col] === "#";
+}
+}
+
+function canMoveTo(x, y) {
+  const r = player.radius;
+
+  return (
+    !isWallAt(x - r, y - r) &&
+    !isWallAt(x + r, y - r) &&
+    !isWallAt(x - r, y + r) &&
+    !isWallAt(x + r, y + r)
+  );
+}
+
+function canEnemyMoveTo(enemy, x, y) {
+  const r = enemy.radius;
+
+  return (
+    !isWallAt(x - r, y - r) &&
+    !isWallAt(x + r, y - r) &&
+    !isWallAt(x - r, y + r) &&
+    !isWallAt(x + r, y + r)
+  );
+}
+
 function emitNoise(level, duration, type) {
   const now = performance.now();
 
   if (
     now < noiseUntil &&
-    (noisePriority[type] || 0) < (noisePriority[noiseType] || 0)
+    (noisePriority[type] || 0) <
+    (noisePriority[noiseType] || 0)
   ) {
     return;
   }
@@ -134,26 +342,20 @@ function emitNoise(level, duration, type) {
   noiseType = type;
 }
 
-function currentMap() {
-  return onSecondFloor ? secondFloorMap : map;
+function distanceTo(target) {
+  return Math.hypot(
+    player.x - target.x,
+    player.y - target.y
+  );
 }
 
-function isWallAt(x, y) {
-  const col = Math.floor(x / TILE);
-  const row = Math.floor(y / TILE);
-  const activeMap = currentMap();
-
-  return row < 0 || row >= ROWS || col < 0 || col >= COLS ||
-    activeMap[row][col] === "#";
+function allSwitchesLit() {
+  return switches.every(item => item.lit);
 }
 
-function canMoveTo(x, y) {
-  const r = player.radius;
-  return !isWallAt(x - r, y - r) &&
-    !isWallAt(x + r, y - r) &&
-    !isWallAt(x - r, y + r) &&
-    !isWallAt(x + r, y + r);
-}
+// =====================================
+// プレイヤー移動
+// =====================================
 
 function movePlayer(dx, dy, dt, running) {
   const length = Math.hypot(dx, dy);
@@ -163,6 +365,7 @@ function movePlayer(dx, dy, dt, running) {
   dy /= length;
 
   const speed = running ? 235 : player.speed;
+
   const nx = player.x + dx * speed * dt;
   const ny = player.y + dy * speed * dt;
 
@@ -172,34 +375,35 @@ function movePlayer(dx, dy, dt, running) {
   if (canX) player.x = nx;
   if (canY) player.y = ny;
 
-  if ((!canX || !canY) &&
-      performance.now() - lastBumpNoiseTime > 700) {
+  if (
+    (!canX || !canY) &&
+    performance.now() - lastBumpNoiseTime > 700
+  ) {
     emitNoise(300, 900, "collision");
     lastBumpNoiseTime = performance.now();
   }
 }
 
-function canEnemyMoveTo(enemy, x, y) {
-  const r = enemy.radius;
-  return !isWallAt(x - r, y - r) &&
-    !isWallAt(x + r, y - r) &&
-    !isWallAt(x - r, y + r) &&
-    !isWallAt(x + r, y + r);
-}
+// =====================================
+// 敵移動・索敵
+// =====================================
 
 function moveEnemy(enemy, dx, dy, dt) {
   const nx = enemy.x + dx * enemy.speed * dt;
   const ny = enemy.y + dy * enemy.speed * dt;
+
   let moved = false;
 
   if (canEnemyMoveTo(enemy, nx, enemy.y)) {
     enemy.x = nx;
     moved = true;
   }
+
   if (canEnemyMoveTo(enemy, enemy.x, ny)) {
     enemy.y = ny;
     moved = true;
   }
+
   return moved;
 }
 
@@ -211,251 +415,18 @@ function hasLineOfSight(enemy) {
 
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    if (isWallAt(enemy.x + dx * t, enemy.y + dy * t)) return false;
+
+    if (
+      isWallAt(
+        enemy.x + dx * t,
+        enemy.y + dy * t
+      )
+    ) {
+      return false;
+    }
   }
+
   return true;
-}
-
-function startScan() {
-  if (gameOver || gameClear || onSecondFloor) return;
-
-  if (battery < 12) {
-    messageEl.textContent = "バッテリー不足。スキャンできない。";
-    radarStatus.textContent = "LOW BATTERY";
-    return;
-  }
-
-  battery -= 12;
-  emitNoise(420, 1800, "radar");
-  scanUntil = performance.now() + 2200;
-  messageEl.textContent = "レーダーに反応あり。赤い点の位置を確認しろ。";
-  radarStatus.textContent = "SIGNAL DETECTED";
-  updateStatus();
-}
-
-function updateStatus() {
-  healthEl.textContent = `${Math.max(0, Math.round(health))}%`;
-  batteryEl.textContent = `${Math.max(0, Math.round(battery))}%`;
-
-  if (switchStatusEl) {
-    const litCount = switches.filter(item => item.lit).length;
-    switchStatusEl.textContent = `${litCount} / 8`;
-  }
-}
-
-function distanceTo(target) {
-  return Math.hypot(player.x - target.x, player.y - target.y);
-}
-
-function allSwitchesLit() {
-  return switches.every(item => item.lit);
-}
-
-function interact() {
-  if (gameOver || gameClear) return;
-
-  // 2階では出口を操作する
-  if (onSecondFloor) {
-    if (distanceTo(upstairsExit) < 52) {
-      gameClear = true;
-      messageEl.textContent = "施設からの脱出に成功した。MISSION COMPLETE。";
-    } else {
-      messageEl.textContent = "出口の近くでFキーを押せ。";
-    }
-    return;
-  }
-
-  // 近くにある未点灯スイッチを操作
-  const nearbySwitch = switches.find(
-    item => !item.lit && distanceTo(item) < 48
-  );
-
-  if (nearbySwitch) {
-    nearbySwitch.lit = true;
-    emitNoise(180, 500, "switch");
-    messageEl.textContent = `部屋${nearbySwitch.room}のスイッチが点灯した。`;
-
-    if (allSwitchesLit()) {
-      messageEl.textContent = "全スイッチ点灯。部屋5の階段が起動した。";
-    }
-
-    updateStatus();
-    return;
-  }
-
-  // 部屋5の階段
-  if (distanceTo(stairs) < 55) {
-    if (!allSwitchesLit()) {
-      const remaining = 8 - switches.filter(item => item.lit).length;
-      messageEl.textContent =
-        `階段は停止している。残り${remaining}個のスイッチを点灯させろ。`;
-      return;
-    }
-
-    onSecondFloor = true;
-    player.x = 14.5 * TILE;
-    player.y = 14.5 * TILE;
-    scanUntil = 0;
-    messageEl.textContent = "2階に到着した。出口を探せ。";
-    return;
-  }
-
-  messageEl.textContent = "操作できるものが近くにない。";
-}
-
-function drawMap() {
-  const activeMap = currentMap();
-
-  ctx.fillStyle = "#080e0a";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const x = c * TILE;
-      const y = r * TILE;
-
-      if (activeMap[r][c] === "#") {
-        ctx.fillStyle = "#26382a";
-        ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = "#344b36";
-        ctx.fillRect(x + 2, y + 2, TILE - 4, 4);
-        ctx.fillStyle = "#17251a";
-        ctx.fillRect(x + 3, y + 8, TILE - 6, TILE - 11);
-      } else {
-        ctx.fillStyle = (r + c) % 2 ? "#101b13" : "#0e1811";
-        ctx.fillRect(x, y, TILE, TILE);
-        ctx.strokeStyle = "#17281a";
-        ctx.strokeRect(x, y, TILE, TILE);
-      }
-    }
-  }
-
-  if (!onSecondFloor) {
-    drawRoomLabels();
-    drawSwitches();
-    drawStairs();
-  } else {
-    drawUpstairsExit();
-  }
-}
-
-function drawRoomLabels() {
-  const labels = [
-    { n: "ROOM 1", x: 4.5, y: 1.65 },
-    { n: "ROOM 2", x: 14.5, y: 1.65 },
-    { n: "ROOM 3", x: 24.5, y: 1.65 },
-    { n: "ROOM 4", x: 4.5, y: 8.65 },
-    { n: "ROOM 5", x: 14.5, y: 8.65 },
-    { n: "ROOM 6", x: 24.5, y: 8.65 },
-    { n: "ROOM 7", x: 4.5, y: 16.65 },
-    { n: "ROOM 8", x: 14.5, y: 16.65 },
-    { n: "ROOM 9", x: 24.5, y: 16.65 }
-  ];
-
-  ctx.save();
-  ctx.font = "10px monospace";
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#536d57";
-  for (const label of labels) {
-    ctx.fillText(label.n, label.x * TILE, label.y * TILE);
-  }
-  ctx.restore();
-}
-
-function drawSwitches() {
-  for (const item of switches) {
-    const x = item.x;
-    const y = item.y;
-
-    ctx.fillStyle = item.lit ? "#a7f58b" : "#4b2929";
-    ctx.fillRect(x - 9, y - 9, 18, 18);
-
-    ctx.strokeStyle = item.lit ? "#d5ffc4" : "#a65353";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 9, y - 9, 18, 18);
-
-    ctx.fillStyle = item.lit ? "#eaffdf" : "#ff6868";
-    ctx.fillRect(x - 3, y - 3, 6, 6);
-
-    if (distanceTo(item) < 48 && !item.lit) {
-      drawPrompt(`F : ACTIVATE ${item.room}`, x, y - 25);
-    }
-  }
-}
-
-function drawStairs() {
-  const unlocked = allSwitchesLit();
-  const x = stairs.x;
-  const y = stairs.y;
-
-  ctx.fillStyle = unlocked ? "#263d25" : "#292b22";
-  ctx.fillRect(x - 25, y - 22, 50, 44);
-  ctx.strokeStyle = unlocked ? "#a7f58b" : "#687064";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x - 25, y - 22, 50, 44);
-
-  for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = unlocked ? "#a7f58b" : "#687064";
-    ctx.fillRect(x - 16 + i * 9, y - 12 + i * 7, 25 - i * 3, 4);
-  }
-
-  ctx.fillStyle = unlocked ? "#d9ffd0" : "#aab2a6";
-  ctx.font = "11px monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("STAIRS", x, y - 31);
-
-  if (distanceTo(stairs) < 55) {
-    drawPrompt(
-      unlocked ? "F : GO UPSTAIRS" : "STAIRS LOCKED",
-      x,
-      y + 42
-    );
-  }
-}
-
-function drawUpstairsExit() {
-  const x = upstairsExit.x;
-  const y = upstairsExit.y;
-
-  ctx.fillStyle = "#16251a";
-  ctx.fillRect(x - 24, y - 20, 48, 40);
-  ctx.strokeStyle = "#a7f58b";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x - 24, y - 20, 48, 40);
-  ctx.fillStyle = "#a7f58b";
-  ctx.fillRect(x - 3, y - 4, 6, 8);
-
-  ctx.fillStyle = "#a7f58b";
-  ctx.textAlign = "center";
-  ctx.font = "12px monospace";
-  ctx.fillText("EXIT", x, y - 30);
-
-  if (distanceTo(upstairsExit) < 52) {
-    drawPrompt("F : ESCAPE", x, y + 42);
-  }
-}
-
-function drawPrompt(text, x, y) {
-  ctx.save();
-  ctx.font = "12px monospace";
-  ctx.textAlign = "center";
-  const width = ctx.measureText(text).width + 16;
-  ctx.fillStyle = "#020603dd";
-  ctx.fillRect(x - width / 2, y - 14, width, 22);
-  ctx.fillStyle = "#a7f58b";
-  ctx.fillText(text, x, y + 1);
-  ctx.restore();
-}
-
-function drawPlayer() {
-  ctx.fillStyle = "#050805";
-  ctx.fillRect(player.x - 9, player.y - 8, 18, 20);
-  ctx.fillStyle = "#d4c69a";
-  ctx.fillRect(player.x - 6, player.y - 10, 12, 8);
-  ctx.fillStyle = "#668c69";
-  ctx.fillRect(player.x - 8, player.y - 2, 16, 13);
-  ctx.fillStyle = "#b7f58e";
-  ctx.fillRect(player.x - 3, player.y - 7, 3, 2);
 }
 
 function updateEnemies(dt, time) {
@@ -463,18 +434,23 @@ function updateEnemies(dt, time) {
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
-    const seesPlayer = distance < 185 && hasLineOfSight(enemy);
+
+    const seesPlayer =
+      distance < 185 && hasLineOfSight(enemy);
 
     const soundDistance = Math.hypot(
       noiseX - enemy.x,
       noiseY - enemy.y
     );
+
     const hearsNoise =
-      time < noiseUntil && soundDistance < noiseLevel;
+      time < noiseUntil &&
+      soundDistance < noiseLevel;
 
     if (seesPlayer) {
       const dirX = dx / Math.max(distance, 1);
       const dirY = dy / Math.max(distance, 1);
+
       moveEnemy(enemy, dirX, dirY, dt);
     } else if (hearsNoise) {
       const soundX = noiseX - enemy.x;
@@ -490,8 +466,13 @@ function updateEnemies(dt, time) {
         );
       }
     } else {
-      const moveX = Math.cos(time * 0.00035 + enemy.phase);
-      const moveY = Math.sin(time * 0.00028 + enemy.phase);
+      const moveX = Math.cos(
+        time * 0.00035 + enemy.phase
+      );
+
+      const moveY = Math.sin(
+        time * 0.00028 + enemy.phase
+      );
 
       const moved = moveEnemy(
         enemy,
@@ -510,7 +491,8 @@ function updateEnemies(dt, time) {
 
     if (contactDistance < 24) {
       health -= 18 * dt;
-      messageEl.textContent = "警告：何かがすぐ近くにいる！";
+      messageEl.textContent =
+        "警告：何かがすぐ近くにいる！";
 
       if (health <= 0) {
         health = 0;
@@ -522,18 +504,54 @@ function updateEnemies(dt, time) {
   }
 }
 
+// =====================================
+// レーダー
+// =====================================
+
+function startScan() {
+  if (gameOver || gameClear || onSecondFloor) return;
+
+  if (battery < 12) {
+    messageEl.textContent =
+      "バッテリー不足。スキャンできない。";
+
+    radarStatus.textContent = "LOW BATTERY";
+    return;
+  }
+
+  battery -= 12;
+
+  emitNoise(420, 1800, "radar");
+
+  scanUntil = performance.now() + 2200;
+
+  messageEl.textContent =
+    "レーダーに反応あり。赤い点の位置を確認しろ。";
+
+  radarStatus.textContent = "SIGNAL DETECTED";
+
+  updateStatus();
+}
+
 function drawRadar(time) {
   const w = radarCanvas.width;
   const h = radarCanvas.height;
 
   radarCtx.fillStyle = "#061009";
   radarCtx.fillRect(0, 0, w, h);
+
   radarCtx.strokeStyle = "#23472b";
   radarCtx.lineWidth = 1;
 
   for (let i = 1; i <= 3; i++) {
     radarCtx.beginPath();
-    radarCtx.arc(w / 2, h / 2, i * 31, 0, Math.PI * 2);
+    radarCtx.arc(
+      w / 2,
+      h / 2,
+      i * 31,
+      0,
+      Math.PI * 2
+    );
     radarCtx.stroke();
   }
 
@@ -545,16 +563,27 @@ function drawRadar(time) {
   radarCtx.stroke();
 
   radarCtx.fillStyle = "#a7f58b";
-  radarCtx.fillRect(w / 2 - 3, h / 2 - 3, 6, 6);
+  radarCtx.fillRect(
+    w / 2 - 3,
+    h / 2 - 3,
+    6,
+    6
+  );
 
   if (!onSecondFloor && time < scanUntil) {
     const scale = 0.42;
 
     for (const enemy of enemies) {
-      const ex = w / 2 + (enemy.x - player.x) * scale;
-      const ey = h / 2 + (enemy.y - player.y) * scale;
+      const ex =
+        w / 2 + (enemy.x - player.x) * scale;
 
-      if (ex >= 5 && ex <= w - 5 && ey >= 5 && ey <= h - 5) {
+      const ey =
+        h / 2 + (enemy.y - player.y) * scale;
+
+      if (
+        ex >= 5 && ex <= w - 5 &&
+        ey >= 5 && ey <= h - 5
+      ) {
         radarCtx.fillStyle = "#ff5555";
         radarCtx.beginPath();
         radarCtx.arc(ex, ey, 5, 0, Math.PI * 2);
@@ -568,17 +597,452 @@ function drawRadar(time) {
     }
 
     radarStatus.textContent =
-      `SCAN ACTIVE ${Math.max(0, (scanUntil - time) / 1000).toFixed(1)}s`;
+      `SCAN ACTIVE ${Math.max(
+        0,
+        (scanUntil - time) / 1000
+      ).toFixed(1)}s`;
   } else {
     radarStatus.textContent =
-      onSecondFloor ? "SECOND FLOOR" : "E KEY : SCAN AREA";
+      onSecondFloor
+        ? "SECOND FLOOR"
+        : "E KEY : SCAN AREA";
   }
 }
+
+// =====================================
+// ステータス・操作
+// =====================================
+
+function updateStatus() {
+  healthEl.textContent =
+    `${Math.max(0, Math.round(health))}%`;
+
+  batteryEl.textContent =
+    `${Math.max(0, Math.round(battery))}%`;
+
+  if (switchStatusEl) {
+    const litCount =
+      switches.filter(item => item.lit).length;
+
+    switchStatusEl.textContent =
+      `${litCount} / 8`;
+  }
+}
+
+function interact() {
+  if (gameOver || gameClear) return;
+
+  // 2階では出口を操作
+  if (onSecondFloor) {
+    if (distanceTo(upstairsExit) < 52) {
+      gameClear = true;
+
+      messageEl.textContent =
+        "施設からの脱出に成功した。MISSION COMPLETE。";
+    } else {
+      messageEl.textContent =
+        "出口の近くでFキーを押せ。";
+    }
+
+    return;
+  }
+
+  // スイッチを探す
+  const nearbySwitch = switches.find(
+    item => !item.lit && distanceTo(item) < 48
+  );
+
+  if (nearbySwitch) {
+    nearbySwitch.lit = true;
+
+    emitNoise(180, 500, "switch");
+
+    messageEl.textContent =
+      `部屋${nearbySwitch.room}のスイッチが点灯した。`;
+
+    if (allSwitchesLit()) {
+      messageEl.textContent =
+        "全スイッチ点灯。部屋5の階段が起動した。";
+    }
+
+    updateStatus();
+    return;
+  }
+
+  // 部屋5の階段
+  if (distanceTo(stairs) < 55) {
+    if (!allSwitchesLit()) {
+      const remaining =
+        8 - switches.filter(item => item.lit).length;
+
+      messageEl.textContent =
+        `階段は停止している。残り${remaining}個のスイッチを点灯させろ。`;
+
+      return;
+    }
+
+    onSecondFloor = true;
+
+    player.x = 14.5 * TILE;
+    player.y = 14.5 * TILE;
+
+    scanUntil = 0;
+
+    messageEl.textContent =
+      "2階に到着した。出口を探せ。";
+
+    return;
+  }
+
+  messageEl.textContent =
+    "操作できるものが近くにない。";
+}
+
+// =====================================
+// マップ描画
+// =====================================
+
+function drawMap() {
+  const activeMap = currentMap();
+
+  ctx.fillStyle = "#080e0a";
+  ctx.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE;
+      const y = r * TILE;
+
+      if (activeMap[r][c] === "#") {
+        ctx.fillStyle = "#26382a";
+        ctx.fillRect(x, y, TILE, TILE);
+
+        ctx.fillStyle = "#344b36";
+        ctx.fillRect(
+          x + 2,
+          y + 2,
+          TILE - 4,
+          4
+        );
+
+        ctx.fillStyle = "#17251a";
+        ctx.fillRect(
+          x + 3,
+          y + 8,
+          TILE - 6,
+          TILE - 11
+        );
+      } else {
+        ctx.fillStyle =
+          (r + c) % 2
+            ? "#101b13"
+            : "#0e1811";
+
+        ctx.fillRect(x, y, TILE, TILE);
+
+        ctx.strokeStyle = "#17281a";
+        ctx.strokeRect(x, y, TILE, TILE);
+      }
+    }
+  }
+
+  if (!onSecondFloor) {
+    drawRoomLabels();
+    drawSwitches();
+    drawStairs();
+    drawDoors();
+  } else {
+    drawUpstairsExit();
+  }
+}
+
+function drawRoomLabels() {
+  const labels = [
+    { n: "ROOM 1", x: 4.5, y: 1.65 },
+    { n: "ROOM 2", x: 14.5, y: 1.65 },
+    { n: "ROOM 3", x: 24.5, y: 1.65 },
+
+    { n: "ROOM 4", x: 4.5, y: 8.65 },
+    { n: "ROOM 5", x: 14.5, y: 8.65 },
+    { n: "ROOM 6", x: 24.5, y: 8.65 },
+
+    { n: "ROOM 7", x: 4.5, y: 16.65 },
+    { n: "ROOM 8", x: 14.5, y: 16.65 },
+    { n: "ROOM 9", x: 24.5, y: 16.65 }
+  ];
+
+  ctx.save();
+  ctx.font = "10px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#536d57";
+
+  for (const label of labels) {
+    ctx.fillText(
+      label.n,
+      label.x * TILE,
+      label.y * TILE
+    );
+  }
+
+  ctx.restore();
+}
+
+// =====================================
+// スイッチ描画
+// =====================================
+
+function drawSwitches() {
+  for (const item of switches) {
+    const x = item.x;
+    const y = item.y;
+
+    ctx.fillStyle =
+      item.lit ? "#a7f58b" : "#4b2929";
+
+    ctx.fillRect(
+      x - 9,
+      y - 9,
+      18,
+      18
+    );
+
+    ctx.strokeStyle =
+      item.lit ? "#d5ffc4" : "#a65353";
+
+    ctx.lineWidth = 2;
+
+    ctx.strokeRect(
+      x - 9,
+      y - 9,
+      18,
+      18
+    );
+
+    ctx.fillStyle =
+      item.lit ? "#eaffdf" : "#ff6868";
+
+    ctx.fillRect(
+      x - 3,
+      y - 3,
+      6,
+      6
+    );
+
+    if (distanceTo(item) < 48 && !item.lit) {
+      drawPrompt(
+        `F : ACTIVATE ${item.room}`,
+        x,
+        y - 25
+      );
+    }
+  }
+}
+
+// =====================================
+// 階段・出口
+// =====================================
+
+function drawStairs() {
+  const unlocked = allSwitchesLit();
+  const x = stairs.x;
+  const y = stairs.y;
+
+  ctx.fillStyle =
+    unlocked ? "#263d25" : "#292b22";
+
+  ctx.fillRect(
+    x - 25,
+    y - 22,
+    50,
+    44
+  );
+
+  ctx.strokeStyle =
+    unlocked ? "#a7f58b" : "#687064";
+
+  ctx.lineWidth = 2;
+
+  ctx.strokeRect(
+    x - 25,
+    y - 22,
+    50,
+    44
+  );
+
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle =
+      unlocked ? "#a7f58b" : "#687064";
+
+    ctx.fillRect(
+      x - 16 + i * 9,
+      y - 12 + i * 7,
+      25 - i * 3,
+      4
+    );
+  }
+
+  ctx.fillStyle =
+    unlocked ? "#d9ffd0" : "#aab2a6";
+
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+
+  ctx.fillText(
+    "STAIRS",
+    x,
+    y - 31
+  );
+
+  if (distanceTo(stairs) < 55) {
+    drawPrompt(
+      unlocked
+        ? "F : GO UPSTAIRS"
+        : "STAIRS LOCKED",
+      x,
+      y + 42
+    );
+  }
+}
+
+function drawUpstairsExit() {
+  const x = upstairsExit.x;
+  const y = upstairsExit.y;
+
+  ctx.fillStyle = "#16251a";
+
+  ctx.fillRect(
+    x - 24,
+    y - 20,
+    48,
+    40
+  );
+
+  ctx.strokeStyle = "#a7f58b";
+  ctx.lineWidth = 2;
+
+  ctx.strokeRect(
+    x - 24,
+    y - 20,
+    48,
+    40
+  );
+
+  ctx.fillStyle = "#a7f58b";
+
+  ctx.fillRect(
+    x - 3,
+    y - 4,
+    6,
+    8
+  );
+
+  ctx.textAlign = "center";
+  ctx.font = "12px monospace";
+
+  ctx.fillText(
+    "EXIT",
+    x,
+    y - 30
+  );
+
+  if (distanceTo(upstairsExit) < 52) {
+    drawPrompt(
+      "F : ESCAPE",
+      x,
+      y + 42
+    );
+  }
+}
+
+// =====================================
+// 操作案内
+// =====================================
+
+function drawPrompt(text, x, y) {
+  ctx.save();
+
+  ctx.font = "12px monospace";
+  ctx.textAlign = "center";
+
+  const width =
+    ctx.measureText(text).width + 16;
+
+  ctx.fillStyle = "#020603dd";
+
+  ctx.fillRect(
+    x - width / 2,
+    y - 14,
+    width,
+    22
+  );
+
+  ctx.fillStyle = "#a7f58b";
+
+  ctx.fillText(
+    text,
+    x,
+    y + 1
+  );
+
+  ctx.restore();
+}
+
+// =====================================
+// プレイヤー描画
+// =====================================
+
+function drawPlayer() {
+  ctx.fillStyle = "#050805";
+
+  ctx.fillRect(
+    player.x - 9,
+    player.y - 8,
+    18,
+    20
+  );
+
+  ctx.fillStyle = "#d4c69a";
+
+  ctx.fillRect(
+    player.x - 6,
+    player.y - 10,
+    12,
+    8
+  );
+
+  ctx.fillStyle = "#668c69";
+
+  ctx.fillRect(
+    player.x - 8,
+    player.y - 2,
+    16,
+    13
+  );
+
+  ctx.fillStyle = "#b7f58e";
+
+  ctx.fillRect(
+    player.x - 3,
+    player.y - 7,
+    3,
+    2
+  );
+}
+
+// =====================================
+// 画面効果
+// =====================================
 
 function drawNoiseEffect(time) {
   if (time >= noiseUntil) return;
 
   const strength = noiseLevel / 420;
+
   const gradient = ctx.createRadialGradient(
     canvas.width / 2,
     canvas.height / 2,
@@ -588,24 +1052,59 @@ function drawNoiseEffect(time) {
     canvas.width * 0.7
   );
 
-  gradient.addColorStop(0, "rgba(150, 0, 0, 0)");
-  gradient.addColorStop(1, `rgba(180, 0, 0, ${0.25 * strength})`);
+  gradient.addColorStop(
+    0,
+    "rgba(150, 0, 0, 0)"
+  );
+
+  gradient.addColorStop(
+    1,
+    `rgba(180, 0, 0, ${0.25 * strength})`
+  );
 
   ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
 }
 
 function drawOverlay(title, subtitle, color) {
   ctx.fillStyle = "#000c";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
   ctx.textAlign = "center";
   ctx.fillStyle = color;
   ctx.font = "34px monospace";
-  ctx.fillText(title, canvas.width / 2, canvas.height / 2);
+
+  ctx.fillText(
+    title,
+    canvas.width / 2,
+    canvas.height / 2
+  );
+
   ctx.fillStyle = "#c6d5c1";
   ctx.font = "15px monospace";
-  ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 38);
+
+  ctx.fillText(
+    subtitle,
+    canvas.width / 2,
+    canvas.height / 2 + 38
+  );
 }
+
+// =====================================
+// メイン描画
+// =====================================
 
 function draw(time) {
   ctx.save();
@@ -613,6 +1112,7 @@ function draw(time) {
   if (time < noiseUntil) {
     const strength = noiseLevel / 420;
     const shake = 2 + strength * 5;
+
     ctx.translate(
       Math.sin(time * 0.045) * shake,
       Math.cos(time * 0.055) * shake
@@ -621,20 +1121,37 @@ function draw(time) {
 
   drawMap();
   drawPlayer();
+
   ctx.restore();
 
   drawNoiseEffect(time);
   drawRadar(time);
 
   if (gameOver) {
-    drawOverlay("SIGNAL LOST", "PRESS RESTART MISSION", "#ff6868");
+    drawOverlay(
+      "SIGNAL LOST",
+      "PRESS RESTART MISSION",
+      "#ff6868"
+    );
   } else if (gameClear) {
-    drawOverlay("MISSION COMPLETE", "YOU ESCAPED THE FACILITY", "#a7f58b");
+    drawOverlay(
+      "MISSION COMPLETE",
+      "YOU ESCAPED THE FACILITY",
+      "#a7f58b"
+    );
   }
 }
 
+// =====================================
+// ゲームループ
+// =====================================
+
 function loop(time) {
-  const dt = Math.min((time - lastTime) / 1000 || 0, 0.04);
+  const dt = Math.min(
+    (time - lastTime) / 1000 || 0,
+    0.04
+  );
+
   lastTime = time;
 
   if (!gameOver && !gameClear) {
@@ -648,6 +1165,10 @@ function loop(time) {
 
     const running = keys.shift;
 
+    // 敵とプレイヤーの接近に合わせてドアを開閉
+    updateDoors();
+
+    // 走ると足音が発生
     if (!onSecondFloor) {
       if (running && (dx !== 0 || dy !== 0)) {
         if (time >= nextFootstepTime) {
@@ -661,7 +1182,13 @@ function loop(time) {
 
     movePlayer(dx, dy, dt, running);
 
-    if (!onSecondFloor) updateEnemies(dt, time);
+    if (!onSecondFloor) {
+      updateEnemies(dt, time);
+
+      // 敵が移動した後もドアの状態を更新
+      updateDoors();
+    }
+
     updateStatus();
   }
 
@@ -669,17 +1196,34 @@ function loop(time) {
   requestAnimationFrame(loop);
 }
 
+// =====================================
+// キー操作
+// =====================================
+
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+  if (
+    [
+      "arrowup",
+      "arrowdown",
+      "arrowleft",
+      "arrowright",
+      " "
+    ].includes(key)
+  ) {
     event.preventDefault();
   }
 
   keys[key] = true;
 
-  if (key === "e" && !event.repeat) startScan();
-  if (key === "f" && !event.repeat) interact();
+  if (key === "e" && !event.repeat) {
+    startScan();
+  }
+
+  if (key === "f" && !event.repeat) {
+    interact();
+  }
 });
 
 window.addEventListener("keyup", event => {
@@ -687,43 +1231,70 @@ window.addEventListener("keyup", event => {
 });
 
 window.addEventListener("blur", () => {
-  for (const key in keys) keys[key] = false;
+  for (const key in keys) {
+    keys[key] = false;
+  }
 });
 
-document.getElementById("restartButton").addEventListener("click", () => {
-  player.x = 2.5 * TILE;
-  player.y = 2.5 * TILE;
+// =====================================
+// リスタート
+// =====================================
 
-  battery = 100;
-  health = 100;
-  scanUntil = 0;
-  gameOver = false;
-  gameClear = false;
-  onSecondFloor = false;
+document
+  .getElementById("restartButton")
+  .addEventListener("click", () => {
+    player.x = 2.5 * TILE;
+    player.y = 2.5 * TILE;
 
-  for (const item of switches) item.lit = false;
+    battery = 100;
+    health = 100;
+    scanUntil = 0;
 
-  noiseLevel = 0;
-  noiseUntil = 0;
-  noiseX = 0;
-  noiseY = 0;
-  noiseType = "";
-  nextFootstepTime = 0;
-  lastBumpNoiseTime = -1000;
+    gameOver = false;
+    gameClear = false;
+    onSecondFloor = false;
 
-  enemies[0].x = 24.5 * TILE;
-  enemies[0].y = 3.5 * TILE;
-  enemies[0].phase = 0;
+    // スイッチを初期状態に戻す
+    for (const item of switches) {
+      item.lit = false;
+    }
 
-  enemies[1].x = 24.5 * TILE;
-  enemies[1].y = 18.5 * TILE;
-  enemies[1].phase = 2.2;
+    // ドアを閉じる
+    for (const door of doors) {
+      door.open = false;
+    }
 
-  messageEl.textContent =
-    "部屋1から調査を開始する。8個のスイッチを探せ。";
-  updateStatus();
-});
+    // 音の状態を初期化
+    noiseLevel = 0;
+    noiseUntil = 0;
+    noiseX = 0;
+    noiseY = 0;
+    noiseType = "";
 
-messageEl.textContent = "部屋1から調査を開始する。8個のスイッチを探せ。";
+    nextFootstepTime = 0;
+    lastBumpNoiseTime = -1000;
+
+    // 敵の初期位置
+    enemies[0].x = 22.5 * TILE;
+    enemies[0].y = 4.5 * TILE;
+    enemies[0].phase = 0;
+
+    enemies[1].x = 22.5 * TILE;
+    enemies[1].y = 19.5 * TILE;
+    enemies[1].phase = 2.2;
+
+    messageEl.textContent =
+      "部屋1から調査を開始する。8個のスイッチを探せ。";
+
+    updateStatus();
+  });
+
+// =====================================
+// ゲーム開始
+// =====================================
+
+messageEl.textContent =
+  "部屋1から調査を開始する。8個のスイッチを探せ。";
+
 updateStatus();
 requestAnimationFrame(loop);
