@@ -314,8 +314,13 @@ window.addEventListener("blur", () => { for (const key in keys) keys[key] = fals
 document.getElementById("restartButton").addEventListener("click", () => {
   player.x = 2.5 * TILE; player.y = 2.5 * TILE;
   battery = 100; health = 100; scanUntil = 0; gameOver = false;
-  enemies[0].x = 18.5 * TILE; enemies[0].y = 3.5 * TILE;
-  enemies[1].x = 19.5 * TILE; enemies[1].y = 11.5 * TILE;
+  enemies[0].x = 18.5 * TILE;
+enemies[0].y = 3.5 * TILE;
+enemies[0].phase = 0;
+
+enemies[1].x = 19.5 * TILE;
+enemies[1].y = 11.5 * TILE;
+enemies[1].phase = 2.2;
   messageEl.textContent = "通信が途絶えた施設に到着した。周囲を調査しよう。";
   updateStatus();
 });
