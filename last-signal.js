@@ -28,8 +28,8 @@ const map = [
 
 const player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 11, speed: 155 };
 const enemies = [
-  { x: 18.5 * TILE, y: 3.5 * TILE, speed: 47, phase: 0 },
-  { x: 19.5 * TILE, y: 11.5 * TILE, speed: 39, phase: 2.2 }
+  { x: 18.5 * TILE, y: 3.5 * TILE, speed: 47, phase: 0, radius: 10 },
+  { x: 19.5 * TILE, y: 11.5 * TILE, speed: 39, phase: 2.2, radius: 10 }
 ];
 const keys = {};
 let battery = 100;
@@ -64,7 +64,56 @@ function movePlayer(dx, dy, dt) {
   if (canMoveTo(nx, player.y)) player.x = nx;
   if (canMoveTo(player.x, ny)) player.y = ny;
 }
+// 敵が指定位置に移動できるか判定
+function canEnemyMoveTo(enemy, x, y) {
+  const r = enemy.radius;
 
+  return !isWallAt(x - r, y - r) &&
+         !isWallAt(x + r, y - r) &&
+         !isWallAt(x - r, y + r) &&
+         !isWallAt(x + r, y + r);
+}
+
+// 敵の移動処理
+function moveEnemy(enemy, dx, dy, dt) {
+  const nx = enemy.x + dx * enemy.speed * dt;
+  const ny = enemy.y + dy * enemy.speed * dt;
+
+  let moved = false;
+
+  if (canEnemyMoveTo(enemy, nx, enemy.y)) {
+    enemy.x = nx;
+    moved = true;
+  }
+
+  if (canEnemyMoveTo(enemy, enemy.x, ny)) {
+    enemy.y = ny;
+    moved = true;
+  }
+
+  return moved;
+}
+
+// 敵からプレイヤーが見えるか判定
+function hasLineOfSight(enemy) {
+  const dx = player.x - enemy.x;
+  const dy = player.y - enemy.y;
+  const distance = Math.hypot(dx, dy);
+
+  const steps = Math.ceil(distance / 10);
+
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const x = enemy.x + dx * t;
+    const y = enemy.y + dy * t;
+
+    if (isWallAt(x, y)) {
+      return false;
+    }
+  }
+
+  return true;
+}
 function startScan() {
   if (gameOver) return;
   if (battery < 12) {
@@ -121,30 +170,62 @@ function drawPlayer() {
 
 function updateEnemies(dt, time) {
   for (const enemy of enemies) {
-    // 敵は通常画面に描画しない。簡易巡回で存在感を出す。
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
-    const seesPlayer = distance < 185;
+
+    // 距離と壁の有無からプレイヤーを発見したか判定
+    const seesPlayer =
+      distance < 185 && hasLineOfSight(enemy);
+
     if (seesPlayer) {
-      enemy.x += (dx / Math.max(distance, 1)) * enemy.speed * dt;
-      enemy.y += (dy / Math.max(distance, 1)) * enemy.speed * dt;
+      // プレイヤーを追跡
+      const dirX = dx / Math.max(distance, 1);
+      const dirY = dy / Math.max(distance, 1);
+
+      moveEnemy(enemy, dirX, dirY, dt);
+
     } else {
-      enemy.x += Math.cos(time * 0.00035 + enemy.phase) * enemy.speed * 0.25 * dt;
-      enemy.y += Math.sin(time * 0.00028 + enemy.phase) * enemy.speed * 0.25 * dt;
+      // プレイヤーを発見していない場合は巡回
+      const moveX =
+        Math.cos(time * 0.00035 + enemy.phase);
+
+      const moveY =
+        Math.sin(time * 0.00028 + enemy.phase);
+
+      const moved = moveEnemy(
+        enemy,
+        moveX * 0.25,
+        moveY * 0.25,
+        dt
+      );
+
+      // 壁にぶつかって動けない場合は巡回方向を変える
+      if (!moved) {
+        enemy.phase += 1.5;
+      }
     }
-    if (distance < 24) {
+
+    // プレイヤーとの接触判定
+    const contactDistance = Math.hypot(
+      player.x - enemy.x,
+      player.y - enemy.y
+    );
+
+    if (contactDistance < 24) {
       health -= 18 * dt;
-      messageEl.textContent = "警告：何かがすぐ近くにいる！";
+      messageEl.textContent =
+        "警告：何かがすぐ近くにいる！";
+
       if (health <= 0) {
         health = 0;
         gameOver = true;
-        messageEl.textContent = "生命反応が停止した。ミッション失敗。RESTARTで再挑戦。";
+        messageEl.textContent =
+          "生命反応が停止した。ミッション失敗。RESTARTで再挑戦。";
       }
     }
   }
 }
-
 function drawRadar(time) {
   const w = radarCanvas.width, h = radarCanvas.height;
   radarCtx.fillStyle = "#061009";
