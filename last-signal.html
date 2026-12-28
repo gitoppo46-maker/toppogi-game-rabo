@@ -21,7 +21,7 @@
 
     <section class="game-layout">
       <div class="screen-wrap">
-        <canvas id="gameCanvas" width="960" height="600" aria-label="LAST SIGNAL ゲーム画面"></canvas>
+        <canvas id="gameCanvas" width="1160" height="920" aria-label="LAST SIGNAL ゲーム画面"></canvas>
         <div class="scanline"></div>
       </div>
 
@@ -35,13 +35,18 @@
 
         <section class="panel">
           <div class="panel-heading">MISSION LOG</div>
-          <p id="message" class="message">通信が途絶えた施設に到着した。周囲を調査しよう。</p>
+          <p id="message" class="message">部屋1から調査を開始する。8個のスイッチを探せ。</p>
+          <div class="separator"></div>
+          <div class="panel-heading">SWITCHES</div>
+          <p class="switch-count"><strong id="switchStatus">0 / 8</strong><span>ACTIVATED</span></p>
           <div class="separator"></div>
           <div class="panel-heading">CONTROLS</div>
           <div class="controls">
             <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span>
             <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移動</span>
+            <span><kbd>SHIFT</kbd> 走る（音が出る）</span>
             <span><kbd>E</kbd> レーダースキャン</span>
+            <span><kbd>F</kbd> スイッチ / 階段 / 出口</span>
           </div>
         </section>
 
