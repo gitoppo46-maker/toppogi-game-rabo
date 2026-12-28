@@ -37,6 +37,20 @@ let health = 100;
 let scanUntil = 0;
 let lastTime = 0;
 let gameOver = false;
+// 音の発生状態
+let noiseLevel = 0;
+let noiseUntil = 0;
+let noiseX = 0;
+let noiseY = 0;
+let lastBumpNoiseTime = -1000;
+
+// 音を発生させる
+function emitNoise(level, duration) {
+  noiseLevel = level;
+  noiseUntil = performance.now() + duration;
+  noiseX = player.x;
+  noiseY = player.y;
+}
 
 const healthEl = document.getElementById("health");
 const batteryEl = document.getElementById("battery");
@@ -55,14 +69,31 @@ function canMoveTo(x, y) {
          !isWallAt(x - r, y + r) && !isWallAt(x + r, y + r);
 }
 
-function movePlayer(dx, dy, dt) {
+function movePlayer(dx, dy, dt, running) {
   const length = Math.hypot(dx, dy);
   if (!length) return;
-  dx /= length; dy /= length;
-  const nx = player.x + dx * player.speed * dt;
-  const ny = player.y + dy * player.speed * dt;
-  if (canMoveTo(nx, player.y)) player.x = nx;
-  if (canMoveTo(player.x, ny)) player.y = ny;
+
+  dx /= length;
+  dy /= length;
+
+  const speed = running ? 235 : player.speed;
+
+  const nx = player.x + dx * speed * dt;
+  const ny = player.y + dy * speed * dt;
+
+  const canX = canMoveTo(nx, player.y);
+  const canY = canMoveTo(player.x, ny);
+
+  if (canX) player.x = nx;
+  if (canY) player.y = ny;
+
+  // 壁にぶつかったときの音
+  if ((!canX || !canY) &&
+      performance.now() - lastBumpNoiseTime > 700) {
+
+    emitNoise(300, 900);
+    lastBumpNoiseTime = performance.now();
+  }
 }
 // 敵が指定位置に移動できるか判定
 function canEnemyMoveTo(enemy, x, y) {
@@ -122,6 +153,7 @@ function startScan() {
     return;
   }
   battery -= 12;
+  emitNoise(420, 1800);
   scanUntil = performance.now() + 2200;
   messageEl.textContent = "レーダーに反応あり。赤い点の位置を確認しろ。";
   radarStatus.textContent = "SIGNAL DETECTED";
@@ -174,9 +206,19 @@ function updateEnemies(dt, time) {
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
 
-    // 距離と壁の有無からプレイヤーを発見したか判定
+    // プレイヤーを直接発見したか
     const seesPlayer =
       distance < 185 && hasLineOfSight(enemy);
+
+    // 音を感知できる距離にいるか
+    const soundDistance = Math.hypot(
+      noiseX - enemy.x,
+      noiseY - enemy.y
+    );
+
+    const hearsNoise =
+      time < noiseUntil &&
+      soundDistance < noiseLevel;
 
     if (seesPlayer) {
       // プレイヤーを追跡
@@ -185,8 +227,23 @@ function updateEnemies(dt, time) {
 
       moveEnemy(enemy, dirX, dirY, dt);
 
+    } else if (hearsNoise) {
+      // 音が発生した場所を調査
+      const soundX = noiseX - enemy.x;
+      const soundY = noiseY - enemy.y;
+      const soundLength = Math.hypot(soundX, soundY);
+
+      if (soundLength > 10) {
+        moveEnemy(
+          enemy,
+          soundX / soundLength,
+          soundY / soundLength,
+          dt
+        );
+      }
+
     } else {
-      // プレイヤーを発見していない場合は巡回
+      // 通常巡回
       const moveX =
         Math.cos(time * 0.00035 + enemy.phase);
 
@@ -200,13 +257,12 @@ function updateEnemies(dt, time) {
         dt
       );
 
-      // 壁にぶつかって動けない場合は巡回方向を変える
       if (!moved) {
         enemy.phase += 1.5;
       }
     }
 
-    // プレイヤーとの接触判定
+    // 接触判定
     const contactDistance = Math.hypot(
       player.x - enemy.x,
       player.y - enemy.y
@@ -266,22 +322,74 @@ function drawRadar(time) {
     radarStatus.textContent = "E KEY : SCAN AREA";
   }
 }
+function drawNoiseEffect(time) {
+  if (time >= noiseUntil) return;
 
+  const strength = noiseLevel / 420;
+
+  // 赤い画面演出
+  const gradient = ctx.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    80,
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.width * 0.7
+  );
+
+  gradient.addColorStop(0, "rgba(150, 0, 0, 0)");
+  gradient.addColorStop(
+    1,
+    `rgba(180, 0, 0, ${0.25 * strength})`
+  );
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
 function draw(time) {
+  // 音による画面揺れ
+  ctx.save();
+
+  if (time < noiseUntil) {
+    const strength = noiseLevel / 420;
+    const shake = 2 + strength * 5;
+
+    const offsetX = Math.sin(time * 0.045) * shake;
+    const offsetY = Math.cos(time * 0.055) * shake;
+
+    ctx.translate(offsetX, offsetY);
+  }
+
   drawMap();
   drawPlayer();
+
+  ctx.restore();
+
+  // 赤い画面演出
+  drawNoiseEffect(time);
+
   drawRadar(time);
 
   if (gameOver) {
     ctx.fillStyle = "#000b";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
     ctx.fillStyle = "#ff6868";
     ctx.textAlign = "center";
     ctx.font = "30px monospace";
-    ctx.fillText("SIGNAL LOST", canvas.width / 2, canvas.height / 2);
+    ctx.fillText(
+      "SIGNAL LOST",
+      canvas.width / 2,
+      canvas.height / 2
+    );
+
     ctx.font = "15px monospace";
     ctx.fillStyle = "#c6d5c1";
-    ctx.fillText("PRESS RESTART MISSION", canvas.width / 2, canvas.height / 2 + 35);
+    ctx.fillText(
+      "PRESS RESTART MISSION",
+      canvas.width / 2,
+      canvas.height / 2 + 35
+    );
   }
 }
 
@@ -294,7 +402,14 @@ function loop(time) {
     if (keys.s || keys.arrowdown) dy += 1;
     if (keys.a || keys.arrowleft) dx -= 1;
     if (keys.d || keys.arrowright) dx += 1;
-    movePlayer(dx, dy, dt);
+    const running = keys.shift;
+
+// 走っている間は音を出す
+if (running && (dx !== 0 || dy !== 0)) {
+  emitNoise(230, 350);
+}
+
+movePlayer(dx, dy, dt, running);
     updateEnemies(dt, time);
     updateStatus();
   }
@@ -314,6 +429,9 @@ window.addEventListener("blur", () => { for (const key in keys) keys[key] = fals
 document.getElementById("restartButton").addEventListener("click", () => {
   player.x = 2.5 * TILE; player.y = 2.5 * TILE;
   battery = 100; health = 100; scanUntil = 0; gameOver = false;
+  noiseLevel = 0;
+noiseUntil = 0;
+lastBumpNoiseTime = -1000;
   enemies[0].x = 18.5 * TILE;
 enemies[0].y = 3.5 * TILE;
 enemies[0].phase = 0;
