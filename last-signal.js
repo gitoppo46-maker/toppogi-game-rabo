@@ -42,15 +42,40 @@ let noiseLevel = 0;
 let noiseUntil = 0;
 let noiseX = 0;
 let noiseY = 0;
+let noiseType = "";
+
+// 足音を発生させる間隔
+let nextFootstepTime = 0;
+
+// 壁にぶつかった音の連続発生を防ぐ
 let lastBumpNoiseTime = -1000;
 
+// 音の優先順位
+const noisePriority = {
+  footstep: 1,
+  collision: 2,
+  radar: 3
+};
+
 // 音を発生させる
-function emitNoise(level, duration) {
+function emitNoise(level, duration, type) {
+  const now = performance.now();
+
+  // 優先順位の低い音で上書きしない
+  if (
+    now < noiseUntil &&
+    noisePriority[type] < (noisePriority[noiseType] || 0)
+  ) {
+    return;
+  }
+
   noiseLevel = level;
-  noiseUntil = performance.now() + duration;
+  noiseUntil = now + duration;
   noiseX = player.x;
   noiseY = player.y;
+  noiseType = type;
 }
+
 
 const healthEl = document.getElementById("health");
 const batteryEl = document.getElementById("battery");
@@ -91,7 +116,7 @@ function movePlayer(dx, dy, dt, running) {
   if ((!canX || !canY) &&
       performance.now() - lastBumpNoiseTime > 700) {
 
-    emitNoise(300, 900);
+   emitNoise(300, 900, "collision");
     lastBumpNoiseTime = performance.now();
   }
 }
@@ -153,7 +178,7 @@ function startScan() {
     return;
   }
   battery -= 12;
-  emitNoise(420, 1800);
+emitNoise(420, 1800, "radar");
   scanUntil = performance.now() + 2200;
   messageEl.textContent = "レーダーに反応あり。赤い点の位置を確認しろ。";
   radarStatus.textContent = "SIGNAL DETECTED";
@@ -404,9 +429,19 @@ function loop(time) {
     if (keys.d || keys.arrowright) dx += 1;
     const running = keys.shift;
 
-// 走っている間は音を出す
+// 走っている間、一定間隔で足音を発生させる
 if (running && (dx !== 0 || dy !== 0)) {
-  emitNoise(230, 350);
+
+  if (time >= nextFootstepTime) {
+    emitNoise(230, 500, "footstep");
+
+    // 約0.42秒ごとに足音を発生
+    nextFootstepTime = time + 420;
+  }
+
+} else {
+  // 走るのをやめたら次の足音をリセット
+  nextFootstepTime = time;
 }
 
 movePlayer(dx, dy, dt, running);
@@ -429,8 +464,10 @@ window.addEventListener("blur", () => { for (const key in keys) keys[key] = fals
 document.getElementById("restartButton").addEventListener("click", () => {
   player.x = 2.5 * TILE; player.y = 2.5 * TILE;
   battery = 100; health = 100; scanUntil = 0; gameOver = false;
-  noiseLevel = 0;
+ noiseLevel = 0;
 noiseUntil = 0;
+noiseType = "";
+nextFootstepTime = 0;
 lastBumpNoiseTime = -1000;
   enemies[0].x = 18.5 * TILE;
 enemies[0].y = 3.5 * TILE;
