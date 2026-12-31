@@ -144,7 +144,7 @@ for (const x of [4, 14, 24]) {
   );
 }
 
-const DOOR_SENSOR_RANGE = 72;
+const DOOR_SENSOR_RANGE = 155;
 
 function getDoorAt(col, row) {
   return doors.find(door =>
@@ -251,16 +251,22 @@ const enemies = [
   {
     x: 22.5 * TILE,
     y: 4.5 * TILE,
-    speed: 47,
+    speed: 78,
     phase: 0,
-    radius: 10
+    radius: 10,
+    lastKnownX: 0,
+    lastKnownY: 0,
+    alertUntil: 0
   },
   {
     x: 22.5 * TILE,
     y: 19.5 * TILE,
-    speed: 39,
+    speed: 68,
     phase: 2.2,
-    radius: 10
+    radius: 10,
+    lastKnownX: 0,
+    lastKnownY: 0,
+    alertUntil: 0
   }
 ];
 
@@ -310,6 +316,11 @@ let noiseY = 0;
 let noiseType = "";
 let nextFootstepTime = 0;
 let lastBumpNoiseTime = -1000;
+
+// 敵の接近を知らせる演出・音
+let threatAudioContext = null;
+let lastThreatSoundTime = 0;
+let lastThreatLevel = 0;
 
 const noisePriority = {
   footstep: 1,
@@ -492,8 +503,9 @@ function updateEnemies(dt, time) {
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
 
+    // 視界を広げ、プレイヤーを見つけたら追跡を開始
     const seesPlayer =
-      distance < 185 && hasLineOfSight(enemy);
+      distance < 340 && hasLineOfSight(enemy);
 
     const soundDistance = Math.hypot(
       noiseX - enemy.x,
@@ -502,27 +514,36 @@ function updateEnemies(dt, time) {
 
     const hearsNoise =
       time < noiseUntil &&
-      soundDistance < noiseLevel;
+      soundDistance < Math.max(noiseLevel, 600);
 
     if (seesPlayer) {
-      const dirX = dx / Math.max(distance, 1);
-      const dirY = dy / Math.max(distance, 1);
-
-      moveEnemy(enemy, dirX, dirY, dt);
+      enemy.lastKnownX = player.x;
+      enemy.lastKnownY = player.y;
+      enemy.alertUntil = time + 4500;
     } else if (hearsNoise) {
-      const soundX = noiseX - enemy.x;
-      const soundY = noiseY - enemy.y;
-      const soundLength = Math.hypot(soundX, soundY);
+      enemy.lastKnownX = noiseX;
+      enemy.lastKnownY = noiseY;
+      enemy.alertUntil = time + 3500;
+    }
 
-      if (soundLength > 10) {
+    // 一度気づくと、最後に確認した場所まで追いかける
+    if (time < enemy.alertUntil) {
+      const targetX = enemy.lastKnownX;
+      const targetY = enemy.lastKnownY;
+      const targetDX = targetX - enemy.x;
+      const targetDY = targetY - enemy.y;
+      const targetLength = Math.hypot(targetDX, targetDY);
+
+      if (targetLength > 12) {
         moveEnemy(
           enemy,
-          soundX / soundLength,
-          soundY / soundLength,
+          targetDX / targetLength,
+          targetDY / targetLength,
           dt
         );
       }
     } else {
+      // 未発見時も部屋の中を巡回する
       const moveX = Math.cos(
         time * 0.00035 + enemy.phase
       );
@@ -546,10 +567,10 @@ function updateEnemies(dt, time) {
       player.y - enemy.y
     );
 
-    if (contactDistance < 24) {
-      health -= 18 * dt;
+    if (contactDistance < 28) {
+      health -= 30 * dt;
       messageEl.textContent =
-        "警告：何かがすぐ近くにいる！";
+        "警告：敵がすぐ近くにいる！離れろ！";
 
       if (health <= 0) {
         health = 0;
@@ -557,6 +578,132 @@ function updateEnemies(dt, time) {
         messageEl.textContent =
           "生命反応が停止した。ミッション失敗。RESTARTで再挑戦。";
       }
+    }
+  }
+}
+
+// =====================================
+// 敵の接近警告・効果音
+// =====================================
+
+function getNearestEnemyDistance() {
+  if (onSecondFloor || enemies.length === 0) {
+    return Infinity;
+  }
+
+  return Math.min(
+    ...enemies.map(enemy =>
+      Math.hypot(player.x - enemy.x, player.y - enemy.y)
+    )
+  );
+}
+
+function unlockThreatAudio() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass || threatAudioContext) return;
+
+  try {
+    threatAudioContext = new AudioContextClass();
+  } catch (error) {
+    threatAudioContext = null;
+  }
+}
+
+function playThreatSound(distance, time) {
+  if (!threatAudioContext || distance > 330) return;
+  if (time - lastThreatSoundTime < 850) return;
+
+  lastThreatSoundTime = time;
+
+  if (threatAudioContext.state === "suspended") {
+    threatAudioContext.resume();
+  }
+
+  const oscillator = threatAudioContext.createOscillator();
+  const gain = threatAudioContext.createGain();
+
+  const danger = Math.max(0, 1 - distance / 330);
+  oscillator.type = "sawtooth";
+  oscillator.frequency.value = 75 + danger * 95;
+
+  gain.gain.setValueAtTime(0.0001, threatAudioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.035 + danger * 0.045,
+    threatAudioContext.currentTime + 0.035
+  );
+  gain.gain.exponentialRampToValueAtTime(
+    0.0001,
+    threatAudioContext.currentTime + 0.22
+  );
+
+  oscillator.connect(gain);
+  gain.connect(threatAudioContext.destination);
+  oscillator.start();
+  oscillator.stop(threatAudioContext.currentTime + 0.23);
+}
+
+function updateThreatFeedback(time) {
+  const distance = getNearestEnemyDistance();
+  let level = 0;
+
+  if (distance < 105) {
+    level = 3;
+  } else if (distance < 220) {
+    level = 2;
+  } else if (distance < 360) {
+    level = 1;
+  }
+
+  if (level !== lastThreatLevel) {
+    lastThreatLevel = level;
+
+    if (level === 3) {
+      messageEl.textContent = "警告：敵が至近距離にいる！逃げろ！";
+    } else if (level === 2) {
+      messageEl.textContent = "警告：未確認反応が接近中。";
+    } else if (level === 1) {
+      messageEl.textContent = "未確認反応を検知。周囲を警戒しろ。";
+    }
+  }
+
+  if (level > 0) {
+    playThreatSound(distance, time);
+  }
+}
+
+function drawThreatEffect(time, distance) {
+  if (distance > 360 || onSecondFloor) return;
+
+  const danger = Math.max(0, 1 - distance / 360);
+  const pulse = 0.75 + Math.sin(time * 0.012) * 0.25;
+  const alpha = danger * 0.34 * pulse;
+
+  const gradient = ctx.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.height * 0.12,
+    canvas.width / 2,
+    canvas.height / 2,
+    canvas.width * 0.72
+  );
+
+  gradient.addColorStop(0, "rgba(120,0,0,0)");
+  gradient.addColorStop(1, `rgba(190,0,0,${alpha})`);
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 接近時だけ画面に細かな映像ノイズを重ねる
+  if (danger > 0.35) {
+    ctx.fillStyle = `rgba(255,70,70,${danger * 0.12})`;
+
+    for (let i = 0; i < 13; i++) {
+      const y =
+        (Math.sin(time * 0.017 + i * 12.7) * 0.5 + 0.5)
+        * canvas.height;
+      ctx.fillRect(0, y, canvas.width, 1 + danger * 2);
     }
   }
 }
@@ -628,29 +775,39 @@ function drawRadar(time) {
   );
 
   if (!onSecondFloor && time < scanUntil) {
-    const scale = 0.42;
+    const scale = 0.18;
 
     for (const enemy of enemies) {
-      const ex =
+      const rawX =
         w / 2 + (enemy.x - player.x) * scale;
 
-      const ey =
+      const rawY =
         h / 2 + (enemy.y - player.y) * scale;
 
-      if (
-        ex >= 5 && ex <= w - 5 &&
-        ey >= 5 && ey <= h - 5
-      ) {
-        radarCtx.fillStyle = "#ff5555";
-        radarCtx.beginPath();
-        radarCtx.arc(ex, ey, 5, 0, Math.PI * 2);
-        radarCtx.fill();
+      // レーダー範囲外の敵も端に表示して方向を知らせる
+      const ex = Math.max(12, Math.min(w - 12, rawX));
+      const ey = Math.max(12, Math.min(h - 12, rawY));
+      const pulse = 0.55 + Math.sin(time * 0.018) * 0.45;
 
-        radarCtx.fillStyle = "#ff555588";
-        radarCtx.beginPath();
-        radarCtx.arc(ex, ey, 10, 0, Math.PI * 2);
-        radarCtx.fill();
-      }
+      radarCtx.globalAlpha = pulse;
+      radarCtx.fillStyle = "#ff3333";
+      radarCtx.beginPath();
+      radarCtx.arc(ex, ey, 5, 0, Math.PI * 2);
+      radarCtx.fill();
+
+      radarCtx.globalAlpha = pulse * 0.45;
+      radarCtx.strokeStyle = "#ff5555";
+      radarCtx.lineWidth = 2;
+      radarCtx.beginPath();
+      radarCtx.arc(
+        ex,
+        ey,
+        9 + (1 - pulse) * 7,
+        0,
+        Math.PI * 2
+      );
+      radarCtx.stroke();
+      radarCtx.globalAlpha = 1;
     }
 
     radarStatus.textContent =
@@ -1165,6 +1322,7 @@ function drawOverlay(title, subtitle, color) {
 
 function draw(time) {
   const view = getCameraView();
+  const threatDistance = getNearestEnemyDistance();
 
   ctx.fillStyle = "#080e0a";
   ctx.fillRect(
@@ -1191,11 +1349,16 @@ function draw(time) {
     -view.y * TILE
   );
 
-  // 音による画面揺れ
-  if (time < noiseUntil) {
-    const strength = noiseLevel / 420;
-    const shake = 2 + strength * 5;
+  // 音と敵の接近による画面揺れ
+  const noiseShake =
+    time < noiseUntil ? 2 + (noiseLevel / 420) * 5 : 0;
+  const threatPower =
+    threatDistance < 360
+      ? Math.max(0, 1 - threatDistance / 360)
+      : 0;
+  const shake = noiseShake + threatPower * 4;
 
+  if (shake > 0) {
     ctx.translate(
       Math.sin(time * 0.045) * shake,
       Math.cos(time * 0.055) * shake
@@ -1208,6 +1371,7 @@ function draw(time) {
   ctx.restore();
 
   drawNoiseEffect(time);
+  drawThreatEffect(time, threatDistance);
   drawRadar(time);
 
   if (gameOver) {
@@ -1269,6 +1433,9 @@ function loop(time) {
     if (!onSecondFloor) {
       updateEnemies(dt, time);
       updateDoors();
+      updateThreatFeedback(time);
+    } else {
+      lastThreatLevel = 0;
     }
 
     updateStatus();
@@ -1298,6 +1465,7 @@ window.addEventListener("keydown", event => {
   }
 
   keys[key] = true;
+  unlockThreatAudio();
 
   if (key === "e" && !event.repeat) {
     startScan();
@@ -1353,17 +1521,26 @@ document
 
     nextFootstepTime = 0;
     lastBumpNoiseTime = -1000;
+    lastThreatSoundTime = 0;
+    lastThreatLevel = 0;
 
     enemies[0].x = 22.5 * TILE;
     enemies[0].y = 4.5 * TILE;
     enemies[0].phase = 0;
+    enemies[0].lastKnownX = 0;
+    enemies[0].lastKnownY = 0;
+    enemies[0].alertUntil = 0;
 
     enemies[1].x = 22.5 * TILE;
     enemies[1].y = 19.5 * TILE;
     enemies[1].phase = 2.2;
+    enemies[1].lastKnownX = 0;
+    enemies[1].lastKnownY = 0;
+    enemies[1].alertUntil = 0;
 
     messageEl.textContent =
-      "部屋1から調査を開始する。8個のスイッチを探せ。";
+      "部屋1から調査を開始する。未確認の生命反応あり。Eキーでレーダーを確認しろ。";
+    radarStatus.textContent = "UNKNOWN SIGNAL";
 
     updateStatus();
   });
@@ -1373,7 +1550,8 @@ document
 // =====================================
 
 messageEl.textContent =
-  "部屋1から調査を開始する。8個のスイッチを探せ。";
+  "部屋1から調査を開始する。未確認の生命反応あり。Eキーでレーダーを確認しろ。";
+radarStatus.textContent = "UNKNOWN SIGNAL";
 
 updateStatus();
 requestAnimationFrame(loop);
