@@ -321,6 +321,8 @@ let lastBumpNoiseTime = -1000;
 let threatAudioContext = null;
 let lastThreatSoundTime = 0;
 let lastThreatLevel = 0;
+let hitShakeUntil = 0;
+let lastDamageShakeTime = -1000;
 
 const noisePriority = {
   footstep: 1,
@@ -572,6 +574,12 @@ function updateEnemies(dt, time) {
       messageEl.textContent =
         "警告：敵がすぐ近くにいる！離れろ！";
 
+      // ダメージを受けた瞬間だけ短く画面を揺らす
+      if (time - lastDamageShakeTime >= 500) {
+        hitShakeUntil = time + 180;
+        lastDamageShakeTime = time;
+      }
+
       if (health <= 0) {
         health = 0;
         gameOver = true;
@@ -695,17 +703,6 @@ function drawThreatEffect(time, distance) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 接近時だけ画面に細かな映像ノイズを重ねる
-  if (danger > 0.35) {
-    ctx.fillStyle = `rgba(255,70,70,${danger * 0.12})`;
-
-    for (let i = 0; i < 13; i++) {
-      const y =
-        (Math.sin(time * 0.017 + i * 12.7) * 0.5 + 0.5)
-        * canvas.height;
-      ctx.fillRect(0, y, canvas.width, 1 + danger * 2);
-    }
-  }
 }
 
 // =====================================
@@ -1349,19 +1346,12 @@ function draw(time) {
     -view.y * TILE
   );
 
-  // 音と敵の接近による画面揺れ
-  const noiseShake =
-    time < noiseUntil ? 2 + (noiseLevel / 420) * 5 : 0;
-  const threatPower =
-    threatDistance < 360
-      ? Math.max(0, 1 - threatDistance / 360)
-      : 0;
-  const shake = noiseShake + threatPower * 4;
-
-  if (shake > 0) {
+  // 画面が揺れるのは敵からダメージを受けた直後だけ
+  if (time < hitShakeUntil) {
+    const shake = 7;
     ctx.translate(
-      Math.sin(time * 0.045) * shake,
-      Math.cos(time * 0.055) * shake
+      Math.sin(time * 0.09) * shake,
+      Math.cos(time * 0.11) * shake
     );
   }
 
@@ -1523,6 +1513,8 @@ document
     lastBumpNoiseTime = -1000;
     lastThreatSoundTime = 0;
     lastThreatLevel = 0;
+    hitShakeUntil = 0;
+    lastDamageShakeTime = -1000;
 
     enemies[0].x = 22.5 * TILE;
     enemies[0].y = 4.5 * TILE;
