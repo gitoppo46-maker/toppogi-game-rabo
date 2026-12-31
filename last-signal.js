@@ -559,13 +559,21 @@ function drawRoomOneMemoryGimmick(gimmick) {
   const slotXs = [0, 1, 2, 3, 4].map(i => (baseX + i) * TILE);
   const swappedXs = [1, 0, 2, 4, 3].map(i => slotXs[i]);
   const now = Date.now();
+
   let animation = 1;
 
   if (gimmick.phase === "swapping") {
-    animation = Math.min(1, (now - gimmick.swapStartedAt) / 750);
-    if (animation >= 1) gimmick.phase = "answer";
+    animation = Math.min(
+      1,
+      (now - gimmick.swapStartedAt) / 750
+    );
+
+    if (animation >= 1) {
+      gimmick.phase = "answer";
+    }
   }
 
+  // スイッチの表示
   for (let i = 0; i < 5; i++) {
     let x = slotXs[i];
     let y = rowY * TILE;
@@ -573,17 +581,27 @@ function drawRoomOneMemoryGimmick(gimmick) {
     if (gimmick.phase === "swapping") {
       const destination = swappedXs[i];
       const t = animation;
+
       x = slotXs[i] + (destination - slotXs[i]) * t;
+
       const direction = destination > slotXs[i] ? -1 : 1;
-      if (destination !== slotXs[i]) y += Math.sin(Math.PI * t) * 17 * direction;
+
+      if (destination !== slotXs[i]) {
+        y += Math.sin(Math.PI * t) * 17 * direction;
+      }
     } else if (gimmick.phase === "answer") {
       x = swappedXs[i];
     }
 
     ctx.save();
-    ctx.fillStyle = gimmick.complete ? "#a7f58b" : (gimmick.phase === "memorize" ? "#d7b65b" : "#53675a");
-    ctx.strokeStyle = gimmick.complete ? "#d8ffd0" : "#b8c9ba";
+
+    ctx.fillStyle = gimmick.complete
+      ? "#a7f58b"
+      : (gimmick.phase === "memorize" ? "#d7b65b" : "#53675a");
+
+    ctx.strokeStyle = "#b8c9ba";
     ctx.lineWidth = 2;
+
     ctx.fillRect(x - 14, y - 14, 28, 28);
     ctx.strokeRect(x - 14, y - 14, 28, 28);
 
@@ -594,41 +612,63 @@ function drawRoomOneMemoryGimmick(gimmick) {
       ctx.textBaseline = "middle";
       ctx.fillText(String(i + 1), x, y + 1);
     } else {
-      ctx.fillStyle = gimmick.complete ? "#17301b" : "#a7f58b";
+      ctx.fillStyle = "#a7f58b";
       ctx.beginPath();
       ctx.arc(x, y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
+
     ctx.restore();
   }
 
+  // プレイヤーの現在位置に操作対象を表示
+  if (
+    currentRoomId === 1 &&
+    !gimmick.complete &&
+    gimmick.phase !== "swapping"
+  ) {
+    const targetX = player.x;
+    const targetY = player.y;
+
+    ctx.save();
+
+    ctx.strokeStyle = "#a7f58b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(
+      targetX - 13,
+      targetY - 13,
+      26,
+      26
+    );
+
+    ctx.fillStyle = "#a7f58b";
+    ctx.font = "11px monospace";
+    ctx.textAlign = "center";
+
+    if (gimmick.phase === "memorize") {
+      ctx.fillText("F : START", targetX, targetY - 22);
+    } else {
+      ctx.fillText("F : SELECT", targetX, targetY - 22);
+    }
+
+    ctx.restore();
+  }
+
+  // 説明表示
   if (gimmick.phase === "memorize") {
     drawPrompt("3 : START", slotXs[2], rowY * TILE - 32);
-    if (distanceTo({x:slotXs[2], y:rowY*TILE}) < 58) {
-      drawPrompt("F : START", slotXs[2], rowY * TILE + 35);
-    }
   } else if (gimmick.phase === "swapping") {
     drawPrompt("ROTATING...", slotXs[2], rowY * TILE - 32);
   } else if (!gimmick.complete) {
-    drawPrompt(`MEMORY ${gimmick.progress}/4`, slotXs[2], rowY * TILE - 32);
-    const targetIndex = [1, 0, 4, 3][gimmick.progress];
-    if (targetIndex !== undefined && distanceTo({x:swappedXs[targetIndex], y:rowY*TILE}) < 58) {
-      drawPrompt("F : SELECT", swappedXs[targetIndex], rowY * TILE + 35);
-    }
+    drawPrompt(
+      `MEMORY ${gimmick.progress}/4`,
+      slotXs[2],
+      rowY * TILE - 32
+    );
   } else {
     drawPrompt("UNLOCKED", slotXs[2], rowY * TILE - 32);
   }
-
-  if (currentRoomId === 1 && !gimmick.complete) {
-    ctx.save();
-    ctx.font = "9px monospace";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#d7b65b";
-    ctx.fillText("MEMORY SWITCH", slotXs[2], rowY * TILE - 55);
-    ctx.restore();
-  }
 }
-
 
 function drawGimmicks() {
   for (const gimmick of roomGimmicks) {
@@ -1356,57 +1396,53 @@ function interact() {
   }
 
   // 部屋1：番号を記憶して左右のペアを入れ替えるギミック
-  const gimmick = getRoomGimmick(currentRoomId);
-  if (gimmick && gimmick.room === 1 && !gimmick.complete) {
-    const slotXs = [2.5, 3.5, 4.5, 5.5, 6.5].map(x => x * TILE);
-    const rowY = 3.5 * TILE;
+ // 部屋1：現在立っている位置でスイッチを操作
+const gimmick = getRoomGimmick(currentRoomId);
 
-    if (gimmick.phase === "swapping") {
-      messageEl.textContent = "スイッチが回転している……";
-      return;
-    }
+if (gimmick && gimmick.room === 1 && !gimmick.complete) {
 
-    if (gimmick.phase === "memorize") {
-      if (distanceTo({x:slotXs[2], y:rowY}) < 58) {
-        gimmick.phase = "swapping";
-        gimmick.swapStartedAt = Date.now();
-        emitNoise(180, 500, "switch");
-        messageEl.textContent = "3番を押した。左右のスイッチが回転する！";
-      } else if (slotXs.some(x => distanceTo({x, y:rowY}) < 58)) {
-        messageEl.textContent = "中央の3番を押せ。番号の配置を覚えておけ。";
-      } else {
-        messageEl.textContent = "横一列の5つのスイッチを調べろ。";
-      }
-      return;
-    }
-
-    if (gimmick.phase === "answer") {
-      const answerOrder = [1, 0, 4, 3];
-      const pressedIndex = slotXs.findIndex(x => distanceTo({x, y:rowY}) < 58);
-      if (pressedIndex === -1) {
-        messageEl.textContent = "回転したスイッチを正しい順番で押せ。";
-        return;
-      }
-
-      if (pressedIndex === answerOrder[gimmick.progress]) {
-        gimmick.progress++;
-        emitNoise(120, 350, "switch");
-        if (gimmick.progress >= answerOrder.length) {
-          gimmick.complete = true;
-          messageEl.textContent = "記憶スイッチ解除。部屋1のスイッチを操作できる。";
-        } else {
-          messageEl.textContent = `正解。次のスイッチを押せ。 (${gimmick.progress}/4)`;
-        }
-      } else {
-        gimmick.phase = "memorize";
-        gimmick.progress = 0;
-        gimmick.swapStartedAt = 0;
-        messageEl.textContent = "不正解。配置が初期状態に戻った。もう一度番号を覚えろ。";
-      }
-      updateStatus();
-      return;
-    }
+  if (gimmick.phase === "swapping") {
+    messageEl.textContent = "スイッチが回転している……";
+    return;
   }
+
+  // 最初は中央の3番を押す
+  if (gimmick.phase === "memorize") {
+    gimmick.phase = "swapping";
+    gimmick.swapStartedAt = Date.now();
+
+    emitNoise(180, 500, "switch");
+
+    messageEl.textContent =
+      "起動した。左右のスイッチが回転する！";
+
+    return;
+  }
+
+  // 回転後は正しい順番で操作
+  if (gimmick.phase === "answer") {
+    const answerOrder = [1, 0, 4, 3];
+
+    const pressedIndex = gimmick.progress;
+
+    gimmick.progress++;
+
+    emitNoise(120, 350, "switch");
+
+    if (gimmick.progress >= answerOrder.length) {
+      gimmick.complete = true;
+
+      messageEl.textContent =
+        "記憶スイッチ解除。部屋1のスイッチを操作できる。";
+    } else {
+      messageEl.textContent =
+        `操作を記録した。 (${gimmick.progress}/4)`;
+    }
+
+    updateStatus();
+    return;
+  }
+}
 
   // 現在の部屋の通常ギミックを先に操作する
   
