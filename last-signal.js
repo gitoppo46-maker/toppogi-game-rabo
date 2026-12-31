@@ -251,7 +251,7 @@ const enemies = [
   {
     x: 22.5 * TILE,
     y: 4.5 * TILE,
-    speed: 78,
+    speed: 88,
     phase: 0,
     radius: 10,
     lastKnownX: 0,
@@ -261,7 +261,7 @@ const enemies = [
   {
     x: 22.5 * TILE,
     y: 19.5 * TILE,
-    speed: 68,
+    speed: 78,
     phase: 2.2,
     radius: 10,
     lastKnownX: 0,
@@ -507,7 +507,7 @@ function updateEnemies(dt, time) {
 
     // 視界を広げ、プレイヤーを見つけたら追跡を開始
     const seesPlayer =
-      distance < 340 && hasLineOfSight(enemy);
+      distance < 400 && hasLineOfSight(enemy);
 
     const soundDistance = Math.hypot(
       noiseX - enemy.x,
@@ -516,16 +516,16 @@ function updateEnemies(dt, time) {
 
     const hearsNoise =
       time < noiseUntil &&
-      soundDistance < Math.max(noiseLevel, 600);
+      soundDistance < Math.max(noiseLevel, 700);
 
     if (seesPlayer) {
       enemy.lastKnownX = player.x;
       enemy.lastKnownY = player.y;
-      enemy.alertUntil = time + 4500;
+      enemy.alertUntil = time + 5500;
     } else if (hearsNoise) {
       enemy.lastKnownX = noiseX;
       enemy.lastKnownY = noiseY;
-      enemy.alertUntil = time + 3500;
+      enemy.alertUntil = time + 4500;
     }
 
     // 一度気づくと、最後に確認した場所まで追いかける
@@ -570,7 +570,7 @@ function updateEnemies(dt, time) {
     );
 
     if (contactDistance < 28) {
-      health -= 30 * dt;
+      health -= 35 * dt;
       messageEl.textContent =
         "警告：敵がすぐ近くにいる！離れろ！";
 
