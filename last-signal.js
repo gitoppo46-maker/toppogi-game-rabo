@@ -300,48 +300,249 @@ const switches = [
 // 部屋ごとのギミック
 // =====================================
 
+
 const roomGimmicks = [
   {
-    room: 1, name: "MEMORY SWITCH", instruction: "番号の位置を記憶して、正しい順番で押せ。",
-    steps: [{x:2.5,y:3.5},{x:3.5,y:3.5},{x:4.5,y:3.5},{x:5.5,y:3.5},{x:6.5,y:3.5}],
-    phase: "memorize", progress: 0, swapStartedAt: 0, complete: false
+    room: 1,
+    name: "MEMORY SWITCH",
+    instruction: "番号の位置を記憶して、正しい順番で押せ。",
+    steps: [
+      {x:2.5,y:3.5},
+      {x:3.5,y:3.5},
+      {x:4.5,y:3.5},
+      {x:5.5,y:3.5},
+      {x:6.5,y:3.5}
+    ],
+    phase: "memorize",
+    progress: 0,
+    swapStartedAt: 0,
+    complete: false
   },
   {
-    room: 2, name: "PRESSURE PLATES", instruction: "床の感圧装置を順番に起動しろ。",
-    steps: [{x:12.5,y:5.2},{x:14.5,y:5.2},{x:16.5,y:5.2}],
-    progress: 0, complete: false
+    room: 2,
+    name: "PRESSURE PLATES",
+    instruction: "正しい床タイルを順番に踏め。",
+    progress: 0,
+    route: [42, 35, 28, 29, 30, 23, 16],
+    lastCell: null,
+    complete: false
   },
   {
-    room: 3, name: "SECURITY TERMINAL", instruction: "監視端末の認証を3段階で解除しろ。",
-    steps: [{x:22.5,y:2.5},{x:24.5,y:2.5},{x:26,y:2.5}],
-    progress: 0, complete: false
+    room: 3,
+    name: "SECURITY TERMINAL",
+    instruction: "監視端末の認証を3段階で解除しろ。",
+    steps: [
+      {x:22.5,y:2.5},
+      {x:24.5,y:2.5},
+      {x:26,y:2.5}
+    ],
+    progress: 0,
+    complete: false
   },
   {
-    room: 4, name: "VALVES", instruction: "3つのバルブを順番に回せ。",
-    steps: [{x:2.5,y:10},{x:4.5,y:9.5},{x:6.5,y:10}],
-    progress: 0, complete: false
+    room: 4,
+    name: "VALVES",
+    instruction: "3つのバルブを順番に回せ。",
+    steps: [
+      {x:2.5,y:10},
+      {x:4.5,y:9.5},
+      {x:6.5,y:10}
+    ],
+    progress: 0,
+    complete: false
   },
   {
-    room: 6, name: "CARGO LOCK", instruction: "封鎖装置を順番に解除しろ。",
-    steps: [{x:22.5,y:9.5},{x:24.5,y:9.5},{x:26,y:9.5}],
-    progress: 0, complete: false
+    room: 6,
+    name: "CARGO LOCK",
+    instruction: "封鎖装置を順番に解除しろ。",
+    steps: [
+      {x:22.5,y:9.5},
+      {x:24.5,y:9.5},
+      {x:26,y:9.5}
+    ],
+    progress: 0,
+    complete: false
   },
   {
-    room: 7, name: "KEYPAD", instruction: "端末の暗証番号を入力しろ。",
-    steps: [{x:2.5,y:17},{x:4.5,y:17},{x:6.5,y:17}],
-    progress: 0, complete: false
+    room: 7,
+    name: "KEYPAD",
+    instruction: "端末の暗証番号を入力しろ。",
+    steps: [
+      {x:2.5,y:17},
+      {x:4.5,y:17},
+      {x:6.5,y:17}
+    ],
+    progress: 0,
+    complete: false
   },
   {
-    room: 8, name: "LIGHT SEQUENCE", instruction: "ランプを決められた順番で点灯させろ。",
-    steps: [{x:12.5,y:17},{x:14.5,y:17},{x:16.5,y:17}],
-    progress: 0, complete: false
+    room: 8,
+    name: "LIGHT SEQUENCE",
+    instruction: "ランプを決められた順番で点灯させろ。",
+    steps: [
+      {x:12.5,y:17},
+      {x:14.5,y:17},
+      {x:16.5,y:17}
+    ],
+    progress: 0,
+    complete: false
   },
   {
-    room: 9, name: "MAIN CONTROL", instruction: "最終制御装置を4段階で起動しろ。",
-    steps: [{x:22,y:17},{x:23.5,y:17},{x:25,y:17},{x:26,y:18.5}],
-    progress: 0, complete: false
+    room: 9,
+    name: "MAIN CONTROL",
+    instruction: "最終制御装置を4段階で起動しろ。",
+    steps: [
+      {x:22,y:17},
+      {x:23.5,y:17},
+      {x:25,y:17},
+      {x:26,y:18.5}
+    ],
+    progress: 0,
+    complete: false
   }
 ];
+
+// =====================================
+// 部屋2：7×7床タイル
+// =====================================
+
+const ROOM2_GRID = {
+  x: 430,
+  y: 50,
+  tileSize: 30,
+  size: 7
+};
+
+function drawRoomTwoPuzzle(gimmick) {
+  const grid = ROOM2_GRID;
+  const visited = gimmick.route.slice(0, gimmick.progress);
+
+  ctx.save();
+
+  for (let row = 0; row < grid.size; row++) {
+    for (let col = 0; col < grid.size; col++) {
+      const index = row * grid.size + col;
+      const x = grid.x + col * grid.tileSize;
+      const y = grid.y + row * grid.tileSize;
+      const activated = visited.includes(index);
+
+      ctx.fillStyle = activated ? "#347d50" : "#18251b";
+      ctx.fillRect(
+        x + 1,
+        y + 1,
+        grid.tileSize - 2,
+        grid.tileSize - 2
+      );
+
+      ctx.strokeStyle = activated ? "#a7f58b" : "#405344";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        x + 1,
+        y + 1,
+        grid.tileSize - 2,
+        grid.tileSize - 2
+      );
+
+      if (activated) {
+        ctx.fillStyle = "#d8ffd0";
+        ctx.beginPath();
+        ctx.arc(
+          x + grid.tileSize / 2,
+          y + grid.tileSize / 2,
+          4,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+  }
+
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = gimmick.complete ? "#a7f58b" : "#d7b65b";
+
+  const label = gimmick.complete
+    ? "PRESSURE PLATES : UNLOCKED"
+    : `PRESSURE PLATES : ${gimmick.progress}/7`;
+
+  ctx.fillText(
+    label,
+    grid.x + grid.tileSize * 3.5,
+    grid.y - 12
+  );
+
+  ctx.restore();
+}
+
+// =====================================
+// 部屋2：床タイルの判定
+// =====================================
+
+function updateRoomTwoPuzzle() {
+  const gimmick = getRoomGimmick(2);
+
+  if (!gimmick || gimmick.complete) return;
+  if (currentRoomId !== 2) return;
+
+  const grid = ROOM2_GRID;
+
+  const col = Math.floor(
+    (player.x - grid.x) / grid.tileSize
+  );
+
+  const row = Math.floor(
+    (player.y - grid.y) / grid.tileSize
+  );
+
+  const inside =
+    col >= 0 &&
+    col < grid.size &&
+    row >= 0 &&
+    row < grid.size;
+
+  if (!inside) {
+    if (gimmick.progress > 0) {
+      gimmick.progress = 0;
+      messageEl.textContent =
+        "床から外れた。すべてのタイルがリセットされた。";
+    }
+
+    gimmick.lastCell = null;
+    return;
+  }
+
+  const cellIndex = row * grid.size + col;
+
+  if (gimmick.lastCell === cellIndex) return;
+
+  gimmick.lastCell = cellIndex;
+
+  const expected = gimmick.route[gimmick.progress];
+
+  if (cellIndex === expected) {
+    gimmick.progress++;
+
+    emitNoise(100, 250, "switch");
+
+    if (gimmick.progress >= gimmick.route.length) {
+      gimmick.complete = true;
+
+      messageEl.textContent =
+        "床の認証に成功。部屋2のスイッチが解除された。";
+    } else {
+      messageEl.textContent =
+        `正解。床が点灯した。 (${gimmick.progress}/7)`;
+    }
+  } else {
+    gimmick.progress = 0;
+
+    messageEl.textContent =
+      "不正解！床の色がすべて消えた。最初からやり直せ。";
+  }
+}
+
+
 
 function getRoomGimmick(roomId) {
   return roomGimmicks.find(item => item.room === roomId);
@@ -428,70 +629,106 @@ function drawRoomOneMemoryGimmick(gimmick) {
   }
 }
 
+
 function drawGimmicks() {
   for (const gimmick of roomGimmicks) {
+
+    // 部屋1：記憶スイッチ
     if (gimmick.room === 1) {
       drawRoomOneMemoryGimmick(gimmick);
       continue;
     }
+
+    // 部屋2：7×7床タイル
+    if (gimmick.room === 2) {
+      drawRoomTwoPuzzle(gimmick);
+      continue;
+    }
+
+    // その他の部屋
     gimmick.steps.forEach((step, index) => {
       const x = step.x * TILE;
       const y = step.y * TILE;
-      const activated = gimmick.complete || index < gimmick.progress;
-      const current = !gimmick.complete && index === gimmick.progress;
+
+      const activated =
+        gimmick.complete || index < gimmick.progress;
+
+      const current =
+        !gimmick.complete && index === gimmick.progress;
 
       ctx.save();
-      ctx.fillStyle = activated ? "#a7f58b" : (current ? "#d7b65b" : "#35463a");
-      ctx.strokeStyle = activated ? "#d8ffd0" : (current ? "#e8d18b" : "#718174");
+
+      ctx.fillStyle = activated
+        ? "#a7f58b"
+        : (current ? "#d7b65b" : "#35463a");
+
+      ctx.strokeStyle = activated
+        ? "#d8ffd0"
+        : (current ? "#e8d18b" : "#718174");
+
       ctx.lineWidth = 2;
 
       if (gimmick.room === 4) {
-        // バルブ
         ctx.beginPath();
         ctx.arc(x, y, 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
         ctx.beginPath();
         ctx.moveTo(x - 7, y);
         ctx.lineTo(x + 7, y);
         ctx.moveTo(x, y - 7);
         ctx.lineTo(x, y + 7);
         ctx.stroke();
-      } else if (gimmick.room === 2) {
-        // 床の感圧プレート
-        ctx.fillRect(x - 12, y - 8, 24, 16);
-        ctx.strokeRect(x - 12, y - 8, 24, 16);
+
       } else if (gimmick.room === 7) {
-        // 暗証番号端末
         ctx.fillRect(x - 9, y - 11, 18, 22);
         ctx.strokeRect(x - 9, y - 11, 18, 22);
+
         ctx.fillStyle = activated ? "#102014" : "#a7f58b";
         ctx.fillRect(x - 5, y - 5, 10, 4);
+
       } else {
-        // 汎用制御パネル
         ctx.fillRect(x - 10, y - 10, 20, 20);
         ctx.strokeRect(x - 10, y - 10, 20, 20);
+
         ctx.fillStyle = activated ? "#17301b" : "#a7f58b";
         ctx.fillRect(x - 4, y - 4, 8, 8);
       }
 
-      if (current && distanceTo({x,y}) < 58) {
-        drawPrompt(`F : ${index + 1}/${gimmick.steps.length}`, x, y - 24);
+      if (current && distanceTo({x, y}) < 58) {
+        drawPrompt(
+          `F : ${index + 1}/${gimmick.steps.length}`,
+          x,
+          y - 24
+        );
       }
+
       ctx.restore();
     });
 
-    if (gimmick.room === currentRoomId && !gimmick.complete) {
+    if (
+      gimmick.room === currentRoomId &&
+      !gimmick.complete
+    ) {
       ctx.save();
       ctx.font = "9px monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#d7b65b";
+
       const first = getGimmickStepPosition(gimmick, 0);
-      ctx.fillText(gimmick.name, first.x, first.y - 27);
+
+      ctx.fillText(
+        gimmick.name,
+        first.x,
+        first.y - 27
+      );
+
       ctx.restore();
     }
   }
 }
+
 
 const stairs = {
   x: 14.5 * TILE,
@@ -1172,6 +1409,14 @@ function interact() {
   }
 
   // 現在の部屋の通常ギミックを先に操作する
+  
+  // 部屋2：床タイルのギミック
+  if (gimmick && gimmick.room === 2 && !gimmick.complete) {
+    messageEl.textContent =
+      "Fキーは不要だ。正しい床タイルを順番に踏め。";
+    return;
+  }
+
   if (gimmick && !gimmick.complete) {
     const step = gimmick.steps[gimmick.progress];
     const target = { x: step.x * TILE, y: step.y * TILE };
@@ -1761,7 +2006,7 @@ function loop(time) {
 
     // プレイヤーが移動した後に表示する部屋を更新
     updateCurrentRoom();
-
+updateRoomTwoPuzzle();
     if (!onSecondFloor) {
       updateEnemies(dt, time);
       updateDoors();
@@ -1810,6 +2055,7 @@ window.addEventListener("keydown", event => {
 
 window.addEventListener("keyup", event => {
   keys[event.key.toLowerCase()] = false;
+  
 });
 
 window.addEventListener("blur", () => {
@@ -1841,9 +2087,21 @@ document
       item.lit = false;
     }
 
+    
     for (const gimmick of roomGimmicks) {
       gimmick.progress = 0;
       gimmick.complete = false;
+
+      if (gimmick.room === 1) {
+        gimmick.phase = "memorize";
+        gimmick.swapStartedAt = 0;
+      }
+
+      if (gimmick.room === 2) {
+        gimmick.lastCell = null;
+      }
+    }
+
       if (gimmick.room === 1) {
         gimmick.phase = "memorize";
         gimmick.swapStartedAt = 0;
