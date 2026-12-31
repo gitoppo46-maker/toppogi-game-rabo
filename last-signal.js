@@ -1,3 +1,4 @@
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const radarCanvas = document.getElementById("radarCanvas");
@@ -20,7 +21,6 @@ function createFacilityMap() {
     () => Array(COLS).fill("#")
   );
 
-  // 3×3の固定部屋
   const rooms = [
     { x1: 1, x2: 8, y1: 1, y2: 6 },
     { x1: 10, x2: 18, y1: 1, y2: 6 },
@@ -65,14 +65,71 @@ const map = createFacilityMap();
 const secondFloorMap = createSecondFloorMap();
 
 // =====================================
+// 部屋・カメラ管理
+// =====================================
+
+let currentRoomId = 1;
+
+const roomAreas = [
+  { id: 1, x1: 1, x2: 8, y1: 1, y2: 6 },
+  { id: 2, x1: 10, x2: 18, y1: 1, y2: 6 },
+  { id: 3, x1: 20, x2: 27, y1: 1, y2: 6 },
+
+  { id: 4, x1: 1, x2: 8, y1: 8, y2: 14 },
+  { id: 5, x1: 10, x2: 18, y1: 8, y2: 14 },
+  { id: 6, x1: 20, x2: 27, y1: 8, y2: 14 },
+
+  { id: 7, x1: 1, x2: 8, y1: 16, y2: 21 },
+  { id: 8, x1: 10, x2: 18, y1: 16, y2: 21 },
+  { id: 9, x1: 20, x2: 27, y1: 16, y2: 21 }
+];
+
+function updateCurrentRoom() {
+  if (onSecondFloor) return;
+
+  const col = Math.floor(player.x / TILE);
+  const row = Math.floor(player.y / TILE);
+
+  const room = roomAreas.find(area =>
+    col >= area.x1 &&
+    col <= area.x2 &&
+    row >= area.y1 &&
+    row <= area.y2
+  );
+
+  // ドアの通路にいる間は前の部屋を維持
+  if (room) {
+    currentRoomId = room.id;
+  }
+}
+
+function getCameraView() {
+  if (onSecondFloor) {
+    return {
+      x: 9,
+      y: 6,
+      width: 11,
+      height: 11
+    };
+  }
+
+  const column = (currentRoomId - 1) % 3;
+  const row = Math.floor((currentRoomId - 1) / 3);
+
+  return {
+    x: column * 9,
+    y: row * 7,
+    width: 11,
+    height: 9
+  };
+}
+
+// =====================================
 // 自動ドア
 // =====================================
 
-// x,yはドアが設置されているマス
-// directionは見た目の向き
 const doors = [];
 
-// 横方向の部屋をつなぐドア
 for (const y of [4, 11, 18]) {
   doors.push(
     { x: 9, y, direction: "vertical", open: false },
@@ -80,7 +137,6 @@ for (const y of [4, 11, 18]) {
   );
 }
 
-// 縦方向の部屋をつなぐドア
 for (const x of [4, 14, 24]) {
   doors.push(
     { x, y: 7, direction: "horizontal", open: false },
@@ -91,7 +147,9 @@ for (const x of [4, 14, 24]) {
 const DOOR_SENSOR_RANGE = 72;
 
 function getDoorAt(col, row) {
-  return doors.find(door => door.x === col && door.y === row);
+  return doors.find(door =>
+    door.x === col && door.y === row
+  );
 }
 
 function updateDoors() {
@@ -102,13 +160,17 @@ function updateDoors() {
     const doorY = (door.y + 0.5) * TILE;
 
     let someoneNearby =
-      Math.hypot(player.x - doorX, player.y - doorY) <
-      DOOR_SENSOR_RANGE;
+      Math.hypot(
+        player.x - doorX,
+        player.y - doorY
+      ) < DOOR_SENSOR_RANGE;
 
     if (!someoneNearby) {
       someoneNearby = enemies.some(enemy =>
-        Math.hypot(enemy.x - doorX, enemy.y - doorY) <
-        DOOR_SENSOR_RANGE
+        Math.hypot(
+          enemy.x - doorX,
+          enemy.y - doorY
+        ) < DOOR_SENSOR_RANGE
       );
     }
 
@@ -124,7 +186,6 @@ function drawDoors() {
     ctx.save();
 
     if (door.open) {
-      // 開いたドア：床が見える
       ctx.fillStyle = "#0e1811";
       ctx.fillRect(x, y, TILE, TILE);
 
@@ -152,7 +213,6 @@ function drawDoors() {
       ctx.textAlign = "center";
       ctx.fillText("OPEN", x + TILE / 2, y + TILE / 2 + 3);
     } else {
-      // 閉じたドア：金属製の扉
       ctx.fillStyle = "#526653";
       ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
 
@@ -277,7 +337,6 @@ function currentMap() {
 }
 
 function isWallAt(x, y) {
-function isWallAt(x, y) {
   const col = Math.floor(x / TILE);
   const row = Math.floor(y / TILE);
   const activeMap = currentMap();
@@ -289,7 +348,6 @@ function isWallAt(x, y) {
     return true;
   }
 
-  // ドアがあるマスなら開閉状態を優先する
   if (!onSecondFloor) {
     const door = getDoorAt(col, row);
 
@@ -299,7 +357,6 @@ function isWallAt(x, y) {
   }
 
   return activeMap[row][col] === "#";
-}
 }
 
 function canMoveTo(x, y) {
@@ -1107,8 +1164,34 @@ function drawOverlay(title, subtitle, color) {
 // =====================================
 
 function draw(time) {
+  const view = getCameraView();
+
+  ctx.fillStyle = "#080e0a";
+  ctx.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
   ctx.save();
 
+  // 現在の部屋を画面いっぱいに表示
+  const scaleX =
+    canvas.width / (view.width * TILE);
+
+  const scaleY =
+    canvas.height / (view.height * TILE);
+
+  ctx.scale(scaleX, scaleY);
+
+  // カメラ位置を変更
+  ctx.translate(
+    -view.x * TILE,
+    -view.y * TILE
+  );
+
+  // 音による画面揺れ
   if (time < noiseUntil) {
     const strength = noiseLevel / 420;
     const shake = 2 + strength * 5;
@@ -1165,10 +1248,8 @@ function loop(time) {
 
     const running = keys.shift;
 
-    // 敵とプレイヤーの接近に合わせてドアを開閉
     updateDoors();
 
-    // 走ると足音が発生
     if (!onSecondFloor) {
       if (running && (dx !== 0 || dy !== 0)) {
         if (time >= nextFootstepTime) {
@@ -1182,10 +1263,11 @@ function loop(time) {
 
     movePlayer(dx, dy, dt, running);
 
+    // プレイヤーが移動した後に表示する部屋を更新
+    updateCurrentRoom();
+
     if (!onSecondFloor) {
       updateEnemies(dt, time);
-
-      // 敵が移動した後もドアの状態を更新
       updateDoors();
     }
 
@@ -1245,6 +1327,7 @@ document
   .addEventListener("click", () => {
     player.x = 2.5 * TILE;
     player.y = 2.5 * TILE;
+    currentRoomId = 1;
 
     battery = 100;
     health = 100;
@@ -1254,17 +1337,14 @@ document
     gameClear = false;
     onSecondFloor = false;
 
-    // スイッチを初期状態に戻す
     for (const item of switches) {
       item.lit = false;
     }
 
-    // ドアを閉じる
     for (const door of doors) {
       door.open = false;
     }
 
-    // 音の状態を初期化
     noiseLevel = 0;
     noiseUntil = 0;
     noiseX = 0;
@@ -1274,7 +1354,6 @@ document
     nextFootstepTime = 0;
     lastBumpNoiseTime = -1000;
 
-    // 敵の初期位置
     enemies[0].x = 22.5 * TILE;
     enemies[0].y = 4.5 * TILE;
     enemies[0].phase = 0;
