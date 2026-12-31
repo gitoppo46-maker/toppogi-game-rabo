@@ -295,6 +295,124 @@ const switches = [
   { room: 9, x: 24.5 * TILE, y: 18.5 * TILE, lit: false }
 ];
 
+
+// =====================================
+// 部屋ごとのギミック
+// =====================================
+
+const roomGimmicks = [
+  {
+    room: 1, name: "BREAKERS", instruction: "電源装置を順番に操作しろ。",
+    steps: [{x:3.5,y:2.5},{x:4.5,y:2.5},{x:5.5,y:2.5}],
+    progress: 0, complete: false
+  },
+  {
+    room: 2, name: "PRESSURE PLATES", instruction: "床の感圧装置を順番に起動しろ。",
+    steps: [{x:12.5,y:5.2},{x:14.5,y:5.2},{x:16.5,y:5.2}],
+    progress: 0, complete: false
+  },
+  {
+    room: 3, name: "SECURITY TERMINAL", instruction: "監視端末の認証を3段階で解除しろ。",
+    steps: [{x:22.5,y:2.5},{x:24.5,y:2.5},{x:26,y:2.5}],
+    progress: 0, complete: false
+  },
+  {
+    room: 4, name: "VALVES", instruction: "3つのバルブを順番に回せ。",
+    steps: [{x:2.5,y:10},{x:4.5,y:9.5},{x:6.5,y:10}],
+    progress: 0, complete: false
+  },
+  {
+    room: 6, name: "CARGO LOCK", instruction: "封鎖装置を順番に解除しろ。",
+    steps: [{x:22.5,y:9.5},{x:24.5,y:9.5},{x:26,y:9.5}],
+    progress: 0, complete: false
+  },
+  {
+    room: 7, name: "KEYPAD", instruction: "端末の暗証番号を入力しろ。",
+    steps: [{x:2.5,y:17},{x:4.5,y:17},{x:6.5,y:17}],
+    progress: 0, complete: false
+  },
+  {
+    room: 8, name: "LIGHT SEQUENCE", instruction: "ランプを決められた順番で点灯させろ。",
+    steps: [{x:12.5,y:17},{x:14.5,y:17},{x:16.5,y:17}],
+    progress: 0, complete: false
+  },
+  {
+    room: 9, name: "MAIN CONTROL", instruction: "最終制御装置を4段階で起動しろ。",
+    steps: [{x:22,y:17},{x:23.5,y:17},{x:25,y:17},{x:26,y:18.5}],
+    progress: 0, complete: false
+  }
+];
+
+function getRoomGimmick(roomId) {
+  return roomGimmicks.find(item => item.room === roomId);
+}
+
+function getGimmickStepPosition(gimmick, index) {
+  const step = gimmick.steps[index];
+  return { x: step.x * TILE, y: step.y * TILE };
+}
+
+function drawGimmicks() {
+  for (const gimmick of roomGimmicks) {
+    gimmick.steps.forEach((step, index) => {
+      const x = step.x * TILE;
+      const y = step.y * TILE;
+      const activated = gimmick.complete || index < gimmick.progress;
+      const current = !gimmick.complete && index === gimmick.progress;
+
+      ctx.save();
+      ctx.fillStyle = activated ? "#a7f58b" : (current ? "#d7b65b" : "#35463a");
+      ctx.strokeStyle = activated ? "#d8ffd0" : (current ? "#e8d18b" : "#718174");
+      ctx.lineWidth = 2;
+
+      if (gimmick.room === 4) {
+        // バルブ
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y);
+        ctx.lineTo(x + 7, y);
+        ctx.moveTo(x, y - 7);
+        ctx.lineTo(x, y + 7);
+        ctx.stroke();
+      } else if (gimmick.room === 2) {
+        // 床の感圧プレート
+        ctx.fillRect(x - 12, y - 8, 24, 16);
+        ctx.strokeRect(x - 12, y - 8, 24, 16);
+      } else if (gimmick.room === 7) {
+        // 暗証番号端末
+        ctx.fillRect(x - 9, y - 11, 18, 22);
+        ctx.strokeRect(x - 9, y - 11, 18, 22);
+        ctx.fillStyle = activated ? "#102014" : "#a7f58b";
+        ctx.fillRect(x - 5, y - 5, 10, 4);
+      } else {
+        // 汎用制御パネル
+        ctx.fillRect(x - 10, y - 10, 20, 20);
+        ctx.strokeRect(x - 10, y - 10, 20, 20);
+        ctx.fillStyle = activated ? "#17301b" : "#a7f58b";
+        ctx.fillRect(x - 4, y - 4, 8, 8);
+      }
+
+      if (current && distanceTo({x,y}) < 58) {
+        drawPrompt(`F : ${index + 1}/${gimmick.steps.length}`, x, y - 24);
+      }
+      ctx.restore();
+    });
+
+    if (gimmick.room === currentRoomId && !gimmick.complete) {
+      ctx.save();
+      ctx.font = "9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#d7b65b";
+      const first = getGimmickStepPosition(gimmick, 0);
+      ctx.fillText(gimmick.name, first.x, first.y - 27);
+      ctx.restore();
+    }
+  }
+}
+
 const stairs = {
   x: 14.5 * TILE,
   y: 11.5 * TILE
@@ -734,89 +852,154 @@ function startScan() {
   updateStatus();
 }
 
+function getRoomIdAtPosition(x, y) {
+  const col = Math.floor(x / TILE);
+  const row = Math.floor(y / TILE);
+  const room = roomAreas.find(area =>
+    col >= area.x1 && col <= area.x2 &&
+    row >= area.y1 && row <= area.y2
+  );
+  return room ? room.id : null;
+}
+
+function getRadarRoomPoint(roomId, worldX, worldY) {
+  const margin = 18;
+  const gap = 5;
+  const cellW = (radarCanvas.width - margin * 2 - gap * 2) / 3;
+  const cellH = (radarCanvas.height - margin * 2 - gap * 2) / 3;
+  const col = (roomId - 1) % 3;
+  const row = Math.floor((roomId - 1) / 3);
+  const area = roomAreas[roomId - 1];
+
+  const left = margin + col * (cellW + gap);
+  const top = margin + row * (cellH + gap);
+  const nx = Math.max(0.12, Math.min(0.88,
+    (worldX / TILE - area.x1) / Math.max(1, area.x2 - area.x1)));
+  const ny = Math.max(0.12, Math.min(0.88,
+    (worldY / TILE - area.y1) / Math.max(1, area.y2 - area.y1)));
+
+  return {
+    x: left + nx * cellW,
+    y: top + ny * cellH,
+    left, top, cellW, cellH
+  };
+}
+
 function drawRadar(time) {
   const w = radarCanvas.width;
   const h = radarCanvas.height;
-
+  radarCtx.clearRect(0, 0, w, h);
   radarCtx.fillStyle = "#061009";
   radarCtx.fillRect(0, 0, w, h);
 
-  radarCtx.strokeStyle = "#23472b";
-  radarCtx.lineWidth = 1;
+  radarCtx.font = "9px monospace";
+  radarCtx.textAlign = "center";
 
-  for (let i = 1; i <= 3; i++) {
-    radarCtx.beginPath();
-    radarCtx.arc(
-      w / 2,
-      h / 2,
-      i * 31,
-      0,
-      Math.PI * 2
-    );
-    radarCtx.stroke();
+  // 3×3の施設レイアウト
+  for (const area of roomAreas) {
+    const col = (area.id - 1) % 3;
+    const row = Math.floor((area.id - 1) / 3);
+    const margin = 18;
+    const gap = 5;
+    const cellW = (w - margin * 2 - gap * 2) / 3;
+    const cellH = (h - margin * 2 - gap * 2) / 3;
+    const x = margin + col * (cellW + gap);
+    const y = margin + row * (cellH + gap);
+    const isCurrent = !onSecondFloor && area.id === currentRoomId;
+    const puzzle = getRoomGimmick(area.id);
+    const roomSwitch = switches.find(item => item.room === area.id);
+
+    radarCtx.fillStyle = isCurrent ? "#244b30" : "#122219";
+    radarCtx.fillRect(x, y, cellW, cellH);
+    radarCtx.strokeStyle = isCurrent ? "#a7f58b" : "#42634a";
+    radarCtx.lineWidth = isCurrent ? 2 : 1;
+    radarCtx.strokeRect(x, y, cellW, cellH);
+
+    radarCtx.fillStyle = isCurrent ? "#d8ffd0" : "#9ab49b";
+    radarCtx.fillText(String(area.id), x + 9, y + 12);
+
+    if (roomSwitch && roomSwitch.lit) {
+      radarCtx.fillStyle = "#a7f58b";
+      radarCtx.fillText("ON", x + cellW - 12, y + 12);
+    } else if (puzzle && puzzle.complete) {
+      radarCtx.fillStyle = "#d7b65b";
+      radarCtx.fillText("READY", x + cellW / 2, y + cellH - 5);
+    }
+
+    if (area.id === 5) {
+      radarCtx.fillStyle = "#d7b65b";
+      radarCtx.fillText("STAIR", x + cellW / 2, y + cellH - 5);
+    }
   }
 
-  radarCtx.beginPath();
-  radarCtx.moveTo(w / 2, 8);
-  radarCtx.lineTo(w / 2, h - 8);
-  radarCtx.moveTo(8, h / 2);
-  radarCtx.lineTo(w - 8, h / 2);
-  radarCtx.stroke();
+  // 部屋間の扉を表示
+  radarCtx.strokeStyle = "#78917b";
+  radarCtx.lineWidth = 3;
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 2; col++) {
+      const x1 = 18 + col * ((w - 36 - 10) / 3 + 5) + (w - 36 - 10) / 3;
+      const y = 18 + row * ((h - 36 - 10) / 3 + 5) + (h - 36 - 10) / 6;
+      radarCtx.beginPath();
+      radarCtx.moveTo(x1, y);
+      radarCtx.lineTo(x1 + 5, y);
+      radarCtx.stroke();
+    }
+  }
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 3; col++) {
+      const x = 18 + col * ((w - 36 - 10) / 3 + 5) + (w - 36 - 10) / 6;
+      const y1 = 18 + row * ((h - 36 - 10) / 3 + 5) + (h - 36 - 10) / 3;
+      radarCtx.beginPath();
+      radarCtx.moveTo(x, y1);
+      radarCtx.lineTo(x, y1 + 5);
+      radarCtx.stroke();
+    }
+  }
 
-  radarCtx.fillStyle = "#a7f58b";
-  radarCtx.fillRect(
-    w / 2 - 3,
-    h / 2 - 3,
-    6,
-    6
-  );
+  // プレイヤー位置
+  if (!onSecondFloor) {
+    const playerRoom = getRoomIdAtPosition(player.x, player.y);
+    if (playerRoom) {
+      const pos = getRadarRoomPoint(playerRoom, player.x, player.y);
+      radarCtx.fillStyle = "#a7f58b";
+      radarCtx.beginPath();
+      radarCtx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+      radarCtx.fill();
+      radarCtx.strokeStyle = "#e2ffdc";
+      radarCtx.lineWidth = 1;
+      radarCtx.stroke();
+    }
+  } else {
+    radarCtx.fillStyle = "#a7f58b";
+    radarCtx.fillText("2F", w / 2, h / 2);
+  }
 
+  // スキャン中は敵のいる部屋と部屋内のおおよその位置を表示
   if (!onSecondFloor && time < scanUntil) {
-    const scale = 0.18;
-
     for (const enemy of enemies) {
-      const rawX =
-        w / 2 + (enemy.x - player.x) * scale;
-
-      const rawY =
-        h / 2 + (enemy.y - player.y) * scale;
-
-      // レーダー範囲外の敵も端に表示して方向を知らせる
-      const ex = Math.max(12, Math.min(w - 12, rawX));
-      const ey = Math.max(12, Math.min(h - 12, rawY));
+      const enemyRoom = getRoomIdAtPosition(enemy.x, enemy.y);
+      if (!enemyRoom) continue;
+      const pos = getRadarRoomPoint(enemyRoom, enemy.x, enemy.y);
       const pulse = 0.55 + Math.sin(time * 0.018) * 0.45;
 
       radarCtx.globalAlpha = pulse;
       radarCtx.fillStyle = "#ff3333";
       radarCtx.beginPath();
-      radarCtx.arc(ex, ey, 5, 0, Math.PI * 2);
+      radarCtx.arc(pos.x, pos.y, 5, 0, Math.PI * 2);
       radarCtx.fill();
 
-      radarCtx.globalAlpha = pulse * 0.45;
-      radarCtx.strokeStyle = "#ff5555";
-      radarCtx.lineWidth = 2;
+      radarCtx.strokeStyle = "#ff7777";
+      radarCtx.lineWidth = 1.5;
       radarCtx.beginPath();
-      radarCtx.arc(
-        ex,
-        ey,
-        9 + (1 - pulse) * 7,
-        0,
-        Math.PI * 2
-      );
+      radarCtx.arc(pos.x, pos.y, 8 + (1 - pulse) * 4, 0, Math.PI * 2);
       radarCtx.stroke();
       radarCtx.globalAlpha = 1;
     }
-
     radarStatus.textContent =
-      `SCAN ACTIVE ${Math.max(
-        0,
-        (scanUntil - time) / 1000
-      ).toFixed(1)}s`;
+      `SCAN ACTIVE ${Math.max(0, (scanUntil - time) / 1000).toFixed(1)}s`;
   } else {
     radarStatus.textContent =
-      onSecondFloor
-        ? "SECOND FLOOR"
-        : "E KEY : SCAN AREA";
+      onSecondFloor ? "SECOND FLOOR" : "E KEY : SCAN AREA";
   }
 }
 
@@ -847,27 +1030,60 @@ function interact() {
   if (onSecondFloor) {
     if (distanceTo(upstairsExit) < 52) {
       gameClear = true;
-
       messageEl.textContent =
         "施設からの脱出に成功した。MISSION COMPLETE。";
     } else {
-      messageEl.textContent =
-        "出口の近くでFキーを押せ。";
+      messageEl.textContent = "出口の近くでFキーを押せ。";
     }
-
     return;
   }
 
-  // スイッチを探す
+  // 現在の部屋のギミックを先に操作する
+  const gimmick = getRoomGimmick(currentRoomId);
+  if (gimmick && !gimmick.complete) {
+    const step = gimmick.steps[gimmick.progress];
+    const target = { x: step.x * TILE, y: step.y * TILE };
+
+    if (distanceTo(target) < 58) {
+      gimmick.progress++;
+      emitNoise(180, 500, "switch");
+
+      if (gimmick.progress >= gimmick.steps.length) {
+        gimmick.complete = true;
+        messageEl.textContent =
+          `部屋${gimmick.room}の${gimmick.name}を解除した。スイッチを操作できる。`;
+      } else {
+        messageEl.textContent =
+          `${gimmick.instruction} (${gimmick.progress}/${gimmick.steps.length})`;
+      }
+      updateStatus();
+      return;
+    }
+
+    // ギミック未解除中はスイッチを押せない
+    const lockedSwitch = switches.find(
+      item => item.room === currentRoomId && !item.lit && distanceTo(item) < 55
+    );
+    if (lockedSwitch) {
+      messageEl.textContent = "スイッチはロックされている。先に部屋のギミックを解除しろ。";
+      return;
+    }
+  }
+
+  // ギミック解除済みのスイッチ
   const nearbySwitch = switches.find(
     item => !item.lit && distanceTo(item) < 48
   );
 
   if (nearbySwitch) {
+    const roomPuzzle = getRoomGimmick(nearbySwitch.room);
+    if (roomPuzzle && !roomPuzzle.complete) {
+      messageEl.textContent = "スイッチはロックされている。先にギミックを解除しろ。";
+      return;
+    }
+
     nearbySwitch.lit = true;
-
     emitNoise(180, 500, "switch");
-
     messageEl.textContent =
       `部屋${nearbySwitch.room}のスイッチが点灯した。`;
 
@@ -875,7 +1091,6 @@ function interact() {
       messageEl.textContent =
         "全スイッチ点灯。部屋5の階段が起動した。";
     }
-
     updateStatus();
     return;
   }
@@ -885,28 +1100,20 @@ function interact() {
     if (!allSwitchesLit()) {
       const remaining =
         8 - switches.filter(item => item.lit).length;
-
       messageEl.textContent =
         `階段は停止している。残り${remaining}個のスイッチを点灯させろ。`;
-
       return;
     }
 
     onSecondFloor = true;
-
     player.x = 14.5 * TILE;
     player.y = 14.5 * TILE;
-
     scanUntil = 0;
-
-    messageEl.textContent =
-      "2階に到着した。出口を探せ。";
-
+    messageEl.textContent = "2階に到着した。出口を探せ。";
     return;
   }
 
-  messageEl.textContent =
-    "操作できるものが近くにない。";
+  messageEl.textContent = "操作できるものが近くにない。";
 }
 
 // =====================================
@@ -964,6 +1171,7 @@ function drawMap() {
 
   if (!onSecondFloor) {
     drawRoomLabels();
+    drawGimmicks();
     drawSwitches();
     drawStairs();
     drawDoors();
@@ -1012,8 +1220,10 @@ function drawSwitches() {
     const x = item.x;
     const y = item.y;
 
+    const puzzle = getRoomGimmick(item.room);
+    const unlocked = !puzzle || puzzle.complete;
     ctx.fillStyle =
-      item.lit ? "#a7f58b" : "#4b2929";
+      item.lit ? "#a7f58b" : (unlocked ? "#4b2929" : "#252b27");
 
     ctx.fillRect(
       x - 9,
@@ -1023,7 +1233,7 @@ function drawSwitches() {
     );
 
     ctx.strokeStyle =
-      item.lit ? "#d5ffc4" : "#a65353";
+      item.lit ? "#d5ffc4" : (unlocked ? "#a65353" : "#68746a");
 
     ctx.lineWidth = 2;
 
@@ -1035,7 +1245,7 @@ function drawSwitches() {
     );
 
     ctx.fillStyle =
-      item.lit ? "#eaffdf" : "#ff6868";
+      item.lit ? "#eaffdf" : (unlocked ? "#ff6868" : "#778078");
 
     ctx.fillRect(
       x - 3,
@@ -1046,7 +1256,7 @@ function drawSwitches() {
 
     if (distanceTo(item) < 48 && !item.lit) {
       drawPrompt(
-        `F : ACTIVATE ${item.room}`,
+        unlocked ? `F : SWITCH ${item.room}` : "LOCKED",
         x,
         y - 25
       );
@@ -1499,6 +1709,11 @@ document
       item.lit = false;
     }
 
+    for (const gimmick of roomGimmicks) {
+      gimmick.progress = 0;
+      gimmick.complete = false;
+    }
+
     for (const door of doors) {
       door.open = false;
     }
@@ -1531,7 +1746,7 @@ document
     enemies[1].alertUntil = 0;
 
     messageEl.textContent =
-      "部屋1から調査を開始する。未確認の生命反応あり。Eキーでレーダーを確認しろ。";
+      "各部屋のギミックを解除してスイッチを点灯させろ。Eキーでレーダーを確認しろ。";
     radarStatus.textContent = "UNKNOWN SIGNAL";
 
     updateStatus();
@@ -1542,7 +1757,7 @@ document
 // =====================================
 
 messageEl.textContent =
-  "部屋1から調査を開始する。未確認の生命反応あり。Eキーでレーダーを確認しろ。";
+  "各部屋のギミックを解除してスイッチを点灯させろ。Eキーでレーダーを確認しろ。";
 radarStatus.textContent = "UNKNOWN SIGNAL";
 
 updateStatus();
