@@ -2068,6 +2068,10 @@ window.addEventListener("blur", () => {
 // リスタート
 // =====================================
 
+// =====================================
+// リスタート
+// =====================================
+
 document
   .getElementById("restartButton")
   .addEventListener("click", () => {
@@ -2083,35 +2087,34 @@ document
     gameClear = false;
     onSecondFloor = false;
 
+    // スイッチを初期状態に戻す
     for (const item of switches) {
       item.lit = false;
     }
 
-    
+    // 各部屋のギミックを初期状態に戻す
     for (const gimmick of roomGimmicks) {
       gimmick.progress = 0;
       gimmick.complete = false;
 
+      // 部屋1：記憶スイッチ
       if (gimmick.room === 1) {
         gimmick.phase = "memorize";
         gimmick.swapStartedAt = 0;
       }
 
+      // 部屋2：床タイル
       if (gimmick.room === 2) {
         gimmick.lastCell = null;
       }
     }
 
-      if (gimmick.room === 1) {
-        gimmick.phase = "memorize";
-        gimmick.swapStartedAt = 0;
-      }
-    }
-
+    // ドアを閉じる
     for (const door of doors) {
       door.open = false;
     }
 
+    // 音の状態をリセット
     noiseLevel = 0;
     noiseUntil = 0;
     noiseX = 0;
@@ -2120,11 +2123,14 @@ document
 
     nextFootstepTime = 0;
     lastBumpNoiseTime = -1000;
+
+    // 敵の警告演出をリセット
     lastThreatSoundTime = 0;
     lastThreatLevel = 0;
     hitShakeUntil = 0;
     lastDamageShakeTime = -1000;
 
+    // 敵1を初期位置に戻す
     enemies[0].x = 22.5 * TILE;
     enemies[0].y = 4.5 * TILE;
     enemies[0].phase = 0;
@@ -2132,6 +2138,7 @@ document
     enemies[0].lastKnownY = 0;
     enemies[0].alertUntil = 0;
 
+    // 敵2を初期位置に戻す
     enemies[1].x = 22.5 * TILE;
     enemies[1].y = 19.5 * TILE;
     enemies[1].phase = 2.2;
@@ -2141,6 +2148,7 @@ document
 
     messageEl.textContent =
       "各部屋のギミックを解除してスイッチを点灯させろ。Eキーでレーダーを確認しろ。";
+
     radarStatus.textContent = "UNKNOWN SIGNAL";
 
     updateStatus();
