@@ -1552,12 +1552,18 @@ if (gimmick && gimmick.room === 1 && !gimmick.complete) {
   // 現在の部屋の通常ギミックを先に操作する
   
   // 部屋2：床タイルのギミック
+  
   if (gimmick && gimmick.room === 2 && !gimmick.complete) {
     messageEl.textContent =
       "Fキーは不要だ。正しい床タイルを順番に踏め。";
     return;
   }
-
+// 部屋3：長押し認証端末
+if (gimmick && gimmick.room === 3 && !gimmick.complete) {
+  messageEl.textContent =
+    "端末の前でFキーを3秒間長押ししろ。";
+  return;
+}
   if (gimmick && !gimmick.complete) {
     const step = gimmick.steps[gimmick.progress];
     const target = { x: step.x * TILE, y: step.y * TILE };
@@ -2168,7 +2174,6 @@ updateRoomThreeHold(dt);
 // キー操作
 // =====================================
 
-
 // =====================================
 // キー操作
 // =====================================
@@ -2198,6 +2203,7 @@ window.addEventListener("keydown", event => {
   if (key === "f" && !event.repeat) {
     const room3 = getRoomGimmick(3);
 
+    // 部屋3の認証端末の近くなら長押し開始
     if (
       currentRoomId === 3 &&
       room3 &&
@@ -2232,17 +2238,6 @@ window.addEventListener("blur", () => {
     keys[key] = false;
   }
 });
-
-window.addEventListener("blur", () => {
-  for (const key in keys) {
-    keys[key] = false;
-  }
-});
-
-// =====================================
-// リスタート
-// =====================================
-
 // =====================================
 // リスタート
 // =====================================
@@ -2278,11 +2273,12 @@ document
         gimmick.swapStartedAt = 0;
       }
 
-      // 部屋2：床タイル
-      if (gimmick.room === 2) {
-        gimmick.lastCell = null;
-      }
-      // 部屋3：長押し認証
+    // 部屋2：床タイル
+if (gimmick.room === 2) {
+  gimmick.lastCell = null;
+}
+
+// 部屋3：長押し認証
 if (gimmick.room === 3) {
   gimmick.holdProgress = 0;
 }
