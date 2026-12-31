@@ -327,18 +327,18 @@ const roomGimmicks = [
     lastCell: null,
     complete: false
   },
-  {
-    room: 3,
-    name: "SECURITY TERMINAL",
-    instruction: "監視端末の認証を3段階で解除しろ。",
-    steps: [
-      {x:22.5,y:2.5},
-      {x:24.5,y:2.5},
-      {x:26,y:2.5}
-    ],
-    progress: 0,
-    complete: false
-  },
+{
+  room: 3,
+  name: "SECURITY TERMINAL",
+  instruction: "端末の前でFキーを長押しして認証を解除しろ。",
+  steps: [
+    {x:24.5,y:2.5}
+  ],
+  progress: 0,
+  holdProgress: 0,
+  holdDuration: 3,
+  complete: false
+},
   {
     room: 4,
     name: "VALVES",
@@ -541,7 +541,42 @@ function updateRoomTwoPuzzle() {
       "不正解！床の色がすべて消えた。最初からやり直せ。";
   }
 }
+// =====================================
+// 部屋3：端末の長押し認証
+// =====================================
 
+function updateRoomThreeHold(dt) {
+  const gimmick = getRoomGimmick(3);
+
+  if (!gimmick || gimmick.complete) return;
+
+  const terminal = getGimmickStepPosition(gimmick, 0);
+  const nearTerminal = distanceTo(terminal) < 58;
+
+  // Fキーを押していない、または端末から離れた場合
+  if (!keys.f || currentRoomId !== 3 || !nearTerminal) {
+    if (gimmick.holdProgress > 0) {
+      gimmick.holdProgress = 0;
+    }
+    return;
+  }
+
+  // 長押し時間を加算
+  gimmick.holdProgress += dt;
+
+  if (gimmick.holdProgress >= gimmick.holdDuration) {
+    gimmick.holdProgress = gimmick.holdDuration;
+    gimmick.complete = true;
+    gimmick.progress = 1;
+
+    emitNoise(180, 500, "switch");
+
+    messageEl.textContent =
+      "認証成功。部屋3のセキュリティが解除された。スイッチを操作できる。";
+
+    updateStatus();
+  }
+}
 
 
 function getRoomGimmick(roomId) {
@@ -684,7 +719,77 @@ function drawGimmicks() {
       drawRoomTwoPuzzle(gimmick);
       continue;
     }
+// 部屋3：長押し認証端末
+if (gimmick.room === 3) {
+  const step = gimmick.steps[0];
+  const x = step.x * TILE;
+  const y = step.y * TILE;
 
+  const ratio = Math.min(
+    1,
+    gimmick.holdProgress / gimmick.holdDuration
+  );
+
+  ctx.save();
+
+  // 端末本体
+  ctx.fillStyle = gimmick.complete ? "#a7f58b" : "#263b30";
+  ctx.fillRect(x - 16, y - 16, 32, 32);
+
+  ctx.strokeStyle = gimmick.complete ? "#d8ffd0" : "#a7f58b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - 16, y - 16, 32, 32);
+
+  // 端末の画面
+  ctx.fillStyle = gimmick.complete ? "#17301b" : "#0b1510";
+  ctx.fillRect(x - 10, y - 10, 20, 20);
+
+  ctx.fillStyle = gimmick.complete ? "#a7f58b" : "#d7b65b";
+  ctx.font = "bold 11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillText(
+    gimmick.complete ? "OK" : "SEC",
+    x,
+    y
+  );
+
+  // 解除ゲージ
+  if (!gimmick.complete && distanceTo({x, y}) < 58) {
+    const barWidth = 90;
+    const barHeight = 9;
+    const barX = x - barWidth / 2;
+    const barY = y - 35;
+
+    ctx.fillStyle = "#101710";
+    ctx.fillRect(barX, barY, barWidth, barHeight);
+
+    ctx.fillStyle = "#a7f58b";
+    ctx.fillRect(
+      barX,
+      barY,
+      barWidth * ratio,
+      barHeight
+    );
+
+    ctx.strokeStyle = "#a7f58b";
+    ctx.strokeRect(barX, barY, barWidth, barHeight);
+
+    drawPrompt(
+      `HOLD F : ${Math.floor(ratio * 100)}%`,
+      x,
+      y - 51
+    );
+  }
+
+  if (gimmick.complete) {
+    drawPrompt("AUTHENTICATED", x, y - 29);
+  }
+
+  ctx.restore();
+  continue;
+}
     // その他の部屋
     gimmick.steps.forEach((step, index) => {
       const x = step.x * TILE;
@@ -2041,8 +2146,9 @@ function loop(time) {
     movePlayer(dx, dy, dt, running);
 
     // プレイヤーが移動した後に表示する部屋を更新
-    updateCurrentRoom();
+   updateCurrentRoom();
 updateRoomTwoPuzzle();
+updateRoomThreeHold(dt);
     if (!onSecondFloor) {
       updateEnemies(dt, time);
       updateDoors();
@@ -2057,6 +2163,11 @@ updateRoomTwoPuzzle();
   draw(time);
   requestAnimationFrame(loop);
 }
+
+// =====================================
+// キー操作
+// =====================================
+
 
 // =====================================
 // キー操作
@@ -2085,13 +2196,41 @@ window.addEventListener("keydown", event => {
   }
 
   if (key === "f" && !event.repeat) {
-    interact();
+    const room3 = getRoomGimmick(3);
+
+    if (
+      currentRoomId === 3 &&
+      room3 &&
+      !room3.complete &&
+      distanceTo(getGimmickStepPosition(room3, 0)) < 58
+    ) {
+      messageEl.textContent =
+        "認証中……Fキーを離さずに押し続けろ。";
+    } else {
+      interact();
+    }
   }
 });
 
+// Fキーを離したとき
 window.addEventListener("keyup", event => {
-  keys[event.key.toLowerCase()] = false;
-  
+  const key = event.key.toLowerCase();
+  keys[key] = false;
+
+  if (key === "f") {
+    const gimmick = getRoomGimmick(3);
+
+    if (gimmick && !gimmick.complete) {
+      gimmick.holdProgress = 0;
+    }
+  }
+});
+
+// ウィンドウからフォーカスが外れたとき
+window.addEventListener("blur", () => {
+  for (const key in keys) {
+    keys[key] = false;
+  }
 });
 
 window.addEventListener("blur", () => {
@@ -2143,6 +2282,10 @@ document
       if (gimmick.room === 2) {
         gimmick.lastCell = null;
       }
+      // 部屋3：長押し認証
+if (gimmick.room === 3) {
+  gimmick.holdProgress = 0;
+}
     }
 
     // ドアを閉じる
